@@ -105,6 +105,7 @@ class TurbineDetail(BaseModel):
     rated_speed_ms: float
     cut_out_speed_ms: float
     swept_area_m2: float
+    power_curve_type: str  # published | empirical | generic
 
 
 # ---------------------------------------------------------------------------
@@ -230,6 +231,7 @@ async def turbines():
             rated_speed_ms=spec.rated_speed_ms,
             cut_out_speed_ms=spec.cut_out_speed_ms,
             swept_area_m2=spec.swept_area_m2,
+            power_curve_type=spec.power_curve_type,
         ))
     return results
 

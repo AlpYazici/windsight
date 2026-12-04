@@ -1,11 +1,18 @@
 """Turbine specifications database.
 
-Loads turbine power-curve data from ``data/turbine_specs.json`` and exposes
+Loads turbine specifications from ``data/turbine_specs.json`` and exposes
 helpers for lookup, listing, and power estimation (scalar and vectorised).
+
+Each turbine's ``power_curve_type`` says where its curve comes from:
+``published`` curves are read from the vendored extract of the Open Energy
+Database turbine library (``data/power_curves/oedb_power_curves.csv``),
+``empirical`` and ``generic`` curves are stored inline. See
+``data/power_curves/README.md`` for sources and licences.
 """
 
 from __future__ import annotations
 
+import csv
 import json
 import functools
 from dataclasses import dataclass, field
@@ -20,6 +27,7 @@ import numpy as np
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 TURBINE_SPECS_PATH: Path = _REPO_ROOT / "data" / "turbine_specs.json"
+OEDB_CURVES_PATH: Path = _REPO_ROOT / "data" / "power_curves" / "oedb_power_curves.csv"
 
 # ---------------------------------------------------------------------------
 # Data model
@@ -48,6 +56,8 @@ class TurbineSpec:
     cut_out_speed_ms: float
     swept_area_m2: float
     power_curve: list[PowerCurvePoint] = field(default_factory=list)
+    power_curve_type: str = "generic"  # published | empirical | generic
+    power_curve_source: str = ""
 
     # Convenience -----------------------------------------------------------
 
@@ -71,12 +81,32 @@ class TurbineSpec:
 # Loading & caching
 # ---------------------------------------------------------------------------
 
+@functools.lru_cache(maxsize=1)
+def _oedb_curves() -> dict[str, list[PowerCurvePoint]]:
+    """Read the vendored oedb extract: one row per turbine_type, one column
+    per wind speed, power in W; empty cells are speeds not in that curve."""
+    with open(OEDB_CURVES_PATH, newline="") as fh:
+        rows = list(csv.reader(fh))
+    speeds = [float(v) for v in rows[0][1:]]
+    return {
+        row[0]: [
+            PowerCurvePoint(wind_speed=s, power_kw=float(p) / 1000.0)
+            for s, p in zip(speeds, row[1:])
+            if p != ""
+        ]
+        for row in rows[1:]
+    }
+
+
 def _parse_turbine(entry: dict) -> TurbineSpec:
     """Parse a single turbine dict from the JSON file."""
-    curve = [
-        PowerCurvePoint(wind_speed=pt["wind_speed"], power_kw=pt["power_kw"])
-        for pt in entry["power_curve"]
-    ]
+    if "oedb_turbine_type" in entry:
+        curve = _oedb_curves()[entry["oedb_turbine_type"]]
+    else:
+        curve = [
+            PowerCurvePoint(wind_speed=pt["wind_speed"], power_kw=pt["power_kw"])
+            for pt in entry["power_curve"]
+        ]
     return TurbineSpec(
         manufacturer=entry["manufacturer"],
         model=entry["model"],
@@ -88,6 +118,8 @@ def _parse_turbine(entry: dict) -> TurbineSpec:
         cut_out_speed_ms=entry["cut_out_speed_ms"],
         swept_area_m2=entry["swept_area_m2"],
         power_curve=curve,
+        power_curve_type=entry["power_curve_type"],
+        power_curve_source=entry["power_curve_source"],
     )
 
 
@@ -175,27 +207,27 @@ def get_turbine(name: str) -> TurbineSpec:
 # Power estimation (interpolation from power curve)
 # ---------------------------------------------------------------------------
 
-def estimate_power(name: str, wind_speed: float) -> float:
-    """Estimate power output (kW) for a single wind speed by linearly
-    interpolating the turbine's power curve.
+def _curve_power(spec: TurbineSpec, wind_speeds) -> np.ndarray:
+    """Linear interpolation of the power curve (kW).
 
-    Wind speeds outside the curve range return 0.
+    Zero below cut-in and above cut-out. Between the last curve point and
+    cut-out the last point's power is held, because some published tables
+    stop before the turbine's cut-out speed.
     """
-    spec = get_turbine(name)
-    ws = spec.power_curve_wind_speeds
+    v = np.asarray(wind_speeds, dtype=np.float64)
     pw = spec.power_curve_powers
-    return float(np.interp(wind_speed, ws, pw, left=0.0, right=0.0))
+    p = np.interp(v, spec.power_curve_wind_speeds, pw, left=0.0, right=pw[-1])
+    return np.where((v < spec.cut_in_speed_ms) | (v > spec.cut_out_speed_ms), 0.0, p)
+
+
+def estimate_power(name: str, wind_speed: float) -> float:
+    """Estimate power output (kW) for a single wind speed (see ``_curve_power``)."""
+    return float(_curve_power(get_turbine(name), wind_speed))
 
 
 def estimate_power_array(
     name: str, wind_speeds: np.ndarray
 ) -> np.ndarray:
-    """Vectorised power estimation (kW) for an array of wind speeds.
-
-    Uses ``numpy.interp`` under the hood; wind speeds outside the power-curve
-    range are mapped to 0.
-    """
-    spec = get_turbine(name)
-    ws = spec.power_curve_wind_speeds
-    pw = spec.power_curve_powers
-    return np.interp(wind_speeds, ws, pw, left=0.0, right=0.0)
+    """Vectorised power estimation (kW) for an array of wind speeds
+    (see ``_curve_power``)."""
+    return _curve_power(get_turbine(name), wind_speeds)

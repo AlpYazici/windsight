@@ -1,0 +1,7 @@
+turbine_type,id,turbine_id,manufacturer,name,nominal_power,rotor_diameter,rotor_area,hub_height,max_speed_drive,wind_class_iec,wind_zone_dibt,power_density,power_density_2,calculated,has_power_curve,has_cp_curve,has_ct_curve,source
+E-126/4200,1,2,Enercon,E-126/4200 EP4,4200000,127,12666,99; 135; 159,11.6,IEC/EN IA; IEC/EN IIA,WZ4 GK I; WZ4 GK II; WZ3 GK I; WZ3 GK II,331,3,True,True,True,False,https://www.enercon.de/fileadmin/Redakteur/Medien-Portal/broschueren/pdf/ENERCON_Produkt_de_042017.pdf; https://www.wind-turbine-models.com/turbines/
+GE120/2500,119,128,GE Wind,GE 2.5-120,2500000,120,11308,110; 139,,,,,,True,True,True,True,https://www.wind-turbine-models.com/turbines/310-general-electric-ge-2.5-120
+MM92/2050,97,104,Senvion/REpower,MM92,2050000,93,6719,"68,5;80,0;100,0",15,IEC IIa,,305.1,3.3,False,True,False,False,http://www.windenergie-im-binnenland.de/powercurve.php
+N100/2500,22,24,Nordex,,2500000,100,7853,75;85;100,,,,,,,True,True,True,
+V126/3450,42,46,Vestas,V126-3.45 MW,3450000,126,12467,117; 137; 147; 149,,,,276.7,3.6,True,True,True,True,https://www.vestas.com/en/products/turbines; https://www.wind-turbine-models.com/turbines/1249-vestas-v126-3.45
+V90/2000,54,58,Vestas,V90-2.0 MW,2000000,90,6361,80;,,IEC IIA/IEC S,,314.4,3.2,True,True,True,False,https://www.wind-turbine-models.com/turbines/16-vestas-v90

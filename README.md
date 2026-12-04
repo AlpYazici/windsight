@@ -145,22 +145,29 @@ Evaluated on held-out datasets not seen during WindFM's original training:
 
 ## Available Turbines
 
-13 turbine models with full power curves:
+13 turbine models. Each power curve is labelled with where it comes from (`power_curve_type` in `data/turbine_specs.json` and in `GET /turbines`):
 
-| Manufacturer | Model | Rated Power | Rotor | Hub Height |
-|-------------|-------|-------------|-------|------------|
-| Enercon | E-126 EP4 | 4,200 kW | 127 m | 135 m |
-| GE | 1.5sle | 1,500 kW | 77 m | 80 m |
-| GE | 2.5-120 | 2,500 kW | 120 m | 85 m |
-| Goldwind | GW121/2500 | 2,500 kW | 121 m | 90 m |
-| Nordex | N100/2500 | 2,500 kW | 100 m | 100 m |
-| Senvion | MM82 | 2,050 kW | 82 m | 80 m |
-| Senvion | MM92 | 2,050 kW | 92 m | 80 m |
-| Siemens | SWT-2.3-93 | 2,300 kW | 93 m | 80 m |
-| Sinovel | SL1500/82 | 1,500 kW | 82 m | 65 m |
-| Vestas | V90-2.0 | 2,000 kW | 90 m | 80 m |
-| Vestas | V110-2.0 | 2,000 kW | 110 m | 80 m |
-| Vestas | V126-3.45 | 3,450 kW | 126 m | 117 m |
+| Manufacturer | Model | Rated Power | Rotor | Hub Height | Power curve |
+|-------------|-------|-------------|-------|------------|-------------|
+| Enercon | E-126 EP4 | 4,200 kW | 127 m | 135 m | Published (oedb) |
+| GE | 1.5sle | 1,500 kW | 77 m | 80 m | Generic placeholder |
+| GE | 2.5-120 | 2,500 kW | 120 m | 85 m | Published (oedb) |
+| Goldwind | GW121/2500 | 2,500 kW | 121 m | 90 m | Generic placeholder |
+| Nordex | N100/2500 | 2,500 kW | 100 m | 75 m | Published (oedb) |
+| Senvion | MM82 | 2,050 kW | 82 m | 59 m | Generic placeholder |
+| Senvion | MM92 | 2,050 kW | 92.5 m | 78.5 m | Published (oedb) |
+| Siemens | SWT-2.3-93 | 2,300 kW | 93 m | 80 m | Generic placeholder |
+| Siemens | SWT-2.3-VS-82 | 2,300 kW | 82 m | 59 m | Empirical (Hill of Towie SCADA) |
+| Sinovel | SL1500/82 | 1,500 kW | 82 m | 70 m | Generic placeholder |
+| Vestas | V90-2.0 | 2,000 kW | 90 m | 80 m | Published (oedb) |
+| Vestas | V110-2.0 | 2,000 kW | 110 m | 80 m | Generic placeholder |
+| Vestas | V126-3.45 | 3,450 kW | 126 m | 87 m | Published (oedb) |
+
+- **Published (oedb)**: curves from the Open Energy Database wind turbine library (compiled from manufacturer and third-party data sheets), as redistributed by windpowerlib. The six rows used are vendored in `data/power_curves/` under their own licence, ODbL-1.0 ((c) Reiner Lemoine Institut).
+- **Empirical**: method-of-bins fit to the 2019 10-minute SCADA of the 21 Hill of Towie turbines (CC-BY-4.0), made with `scripts/fit_power_curve.py`. Its wind speed is the nacelle anemometer, so the curve is site- and sensor-specific. Applied to the 2020 records' nacelle wind speeds, it gets the mean power within +0.4% of the measured mean; a published SWT-2.3-82 curve (renewables.ninja VWF, used for comparison only because it may not be redistributed) is 2.7% low, and the generic cubic this repository used before is 28% low (`outputs/evaluation/power_curve_hot/fit_swt23vs82.json`).
+- **Generic placeholder**: no public, redistributable curve was found. These are `rated × ((v − cut-in) / (rated speed − cut-in))³` up to rated speed and flat to cut-out; they are not manufacturer curves, and their cut-in, rated and cut-out speeds are unverified.
+
+Power is zero below cut-in and above cut-out. Rotor diameters, hub heights and cut-out speeds come from the original specs file and have no cited source. Sources, licences, retrieval dates and the rules used to set cut-in and rated speeds are in `data/power_curves/README.md`.
 
 ## Project Structure
 
@@ -174,7 +181,7 @@ windsight/
 │       └── lib/              # API client, types
 ├── src/
 │   ├── api/weather.py        # Open-Meteo client
-│   ├── data/turbine_db.py    # Turbine power curves
+│   ├── data/turbine_db.py    # Turbine specs and power-curve lookup
 │   ├── models/windfm_wrapper.py  # WindFM inference wrapper
 │   ├── pipeline/
 │   │   ├── predictor.py      # End-to-end prediction pipeline
@@ -182,7 +189,9 @@ windsight/
 │   ├── training/             # Fine-tuning scripts (optional)
 │   └── evaluation/metrics.py # MAE, RMSE, CRPS, calibration
 ├── scripts/evaluate.py       # Cross-geography evaluation
-├── data/turbine_specs.json   # 13 turbine power curves
+├── scripts/fit_power_curve.py  # Empirical SWT-2.3-VS-82 curve from Hill of Towie SCADA
+├── data/turbine_specs.json   # 13 turbine specs, curve type and source per turbine
+├── data/power_curves/        # Vendored oedb curves (ODbL-1.0) and source notes
 ├── WindFM/                   # WindFM model code (submodule)
 └── models/                   # Model weights (not in repo)
 ```
@@ -191,7 +200,7 @@ windsight/
 
 - **Weather**: [Open-Meteo](https://open-meteo.com/) — free, no API key required
 - **Model**: [WindFM](https://huggingface.co/NeoQuasar/WindFM) — pre-trained foundation model
-- **Turbine specs**: Manufacturer datasheets, IEC standards
+- **Turbine power curves**: Open Energy Database wind turbine library (6 models, ODbL-1.0), an empirical fit to Hill of Towie SCADA (1 model, CC-BY-4.0 data) and generic placeholders (6 models); see [Available Turbines](#available-turbines)
 
 ### Training/Evaluation Datasets (not included)
 
