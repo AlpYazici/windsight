@@ -1,0 +1,935 @@
+{
+ "command": "python scripts/fit_power_curve.py --fit_zip data/hill_of_towie/raw/2019/2019.zip --check_zip data/hill_of_towie/raw/2020.zip --reference_csv 'data/power_curves/raw/Wind Turbine Power Curves ~ 5 (0.01ms with 0.00 w smoother).csv' --out outputs/evaluation/power_curve_hot/fit_swt23vs82.json",
+ "method": {
+  "wind_speed": "wtc_PrWindSp_mean (nacelle primary anemometer, no transfer function)",
+  "power": "wtc_ActPower_mean",
+  "filters": "wtc_ScReToOp_timeon >= 600 s; wtc_Sc{Tur,Grd,Env,Com}Sto_timeon == 0; wtc_PowerRef_endvalue >= 2300 kW; wtc_PrWindSp_mean >= 0.75 m/s",
+  "bin_width_ms": 0.5,
+  "min_records_per_bin": 30,
+  "curve_ends": "before the first bin with fewer than min_records_per_bin records",
+  "comparison_range_ms": [
+   0.0,
+   20.0
+  ],
+  "density_normalisation": null,
+  "app_curve": "bin mean speed and bin mean power; negative bin means set to 0",
+  "cut_out_ms": 25.0
+ },
+ "fit": {
+  "zip": "2019.zip",
+  "filter_counts": {
+   "records": 1100893,
+   "with_wind_and_power": 1100884,
+   "ready_full_period": 1075651,
+   "no_stop_active": 1075372,
+   "not_curtailed": 1013585,
+   "wind_speed_at_least_min_ws": 1006946
+  },
+  "measured_mean_power_kw": 643.4,
+  "bins": [
+   {
+    "bin_centre": 1.0,
+    "n": 14923,
+    "ws_mean": 1.021,
+    "power_mean_kw": -8.327,
+    "power_std_kw": 33.307
+   },
+   {
+    "bin_centre": 1.5,
+    "n": 21136,
+    "ws_mean": 1.513,
+    "power_mean_kw": -9.161,
+    "power_std_kw": 30.81
+   },
+   {
+    "bin_centre": 2.0,
+    "n": 40791,
+    "ws_mean": 2.043,
+    "power_mean_kw": -11.017,
+    "power_std_kw": 51.745
+   },
+   {
+    "bin_centre": 2.5,
+    "n": 53683,
+    "ws_mean": 2.482,
+    "power_mean_kw": -11.605,
+    "power_std_kw": 13.872
+   },
+   {
+    "bin_centre": 3.0,
+    "n": 33884,
+    "ws_mean": 2.995,
+    "power_mean_kw": 5.607,
+    "power_std_kw": 21.888
+   },
+   {
+    "bin_centre": 3.5,
+    "n": 41014,
+    "ws_mean": 3.513,
+    "power_mean_kw": 34.585,
+    "power_std_kw": 16.226
+   },
+   {
+    "bin_centre": 4.0,
+    "n": 54337,
+    "ws_mean": 4.009,
+    "power_mean_kw": 67.647,
+    "power_std_kw": 18.791
+   },
+   {
+    "bin_centre": 4.5,
+    "n": 61205,
+    "ws_mean": 4.501,
+    "power_mean_kw": 107.524,
+    "power_std_kw": 24.222
+   },
+   {
+    "bin_centre": 5.0,
+    "n": 61682,
+    "ws_mean": 4.999,
+    "power_mean_kw": 158.167,
+    "power_std_kw": 33.885
+   },
+   {
+    "bin_centre": 5.5,
+    "n": 61221,
+    "ws_mean": 5.499,
+    "power_mean_kw": 222.856,
+    "power_std_kw": 47.047
+   },
+   {
+    "bin_centre": 6.0,
+    "n": 59504,
+    "ws_mean": 5.998,
+    "power_mean_kw": 305.988,
+    "power_std_kw": 61.939
+   },
+   {
+    "bin_centre": 6.5,
+    "n": 57395,
+    "ws_mean": 6.497,
+    "power_mean_kw": 404.974,
+    "power_std_kw": 73.513
+   },
+   {
+    "bin_centre": 7.0,
+    "n": 53944,
+    "ws_mean": 6.997,
+    "power_mean_kw": 516.113,
+    "power_std_kw": 85.343
+   },
+   {
+    "bin_centre": 7.5,
+    "n": 50379,
+    "ws_mean": 7.497,
+    "power_mean_kw": 641.109,
+    "power_std_kw": 99.322
+   },
+   {
+    "bin_centre": 8.0,
+    "n": 45966,
+    "ws_mean": 7.997,
+    "power_mean_kw": 780.891,
+    "power_std_kw": 111.639
+   },
+   {
+    "bin_centre": 8.5,
+    "n": 40432,
+    "ws_mean": 8.495,
+    "power_mean_kw": 932.468,
+    "power_std_kw": 120.906
+   },
+   {
+    "bin_centre": 9.0,
+    "n": 35231,
+    "ws_mean": 8.993,
+    "power_mean_kw": 1093.169,
+    "power_std_kw": 120.938
+   },
+   {
+    "bin_centre": 9.5,
+    "n": 30738,
+    "ws_mean": 9.493,
+    "power_mean_kw": 1255.698,
+    "power_std_kw": 119.533
+   },
+   {
+    "bin_centre": 10.0,
+    "n": 27004,
+    "ws_mean": 9.994,
+    "power_mean_kw": 1416.965,
+    "power_std_kw": 118.797
+   },
+   {
+    "bin_centre": 10.5,
+    "n": 23569,
+    "ws_mean": 10.495,
+    "power_mean_kw": 1575.517,
+    "power_std_kw": 118.041
+   },
+   {
+    "bin_centre": 11.0,
+    "n": 21395,
+    "ws_mean": 10.996,
+    "power_mean_kw": 1726.172,
+    "power_std_kw": 118.093
+   },
+   {
+    "bin_centre": 11.5,
+    "n": 19354,
+    "ws_mean": 11.497,
+    "power_mean_kw": 1865.516,
+    "power_std_kw": 113.566
+   },
+   {
+    "bin_centre": 12.0,
+    "n": 17281,
+    "ws_mean": 11.995,
+    "power_mean_kw": 1987.375,
+    "power_std_kw": 103.105
+   },
+   {
+    "bin_centre": 12.5,
+    "n": 15317,
+    "ws_mean": 12.494,
+    "power_mean_kw": 2088.483,
+    "power_std_kw": 90.66
+   },
+   {
+    "bin_centre": 13.0,
+    "n": 13494,
+    "ws_mean": 12.993,
+    "power_mean_kw": 2164.339,
+    "power_std_kw": 78.854
+   },
+   {
+    "bin_centre": 13.5,
+    "n": 11172,
+    "ws_mean": 13.493,
+    "power_mean_kw": 2217.815,
+    "power_std_kw": 65.096
+   },
+   {
+    "bin_centre": 14.0,
+    "n": 9209,
+    "ws_mean": 13.992,
+    "power_mean_kw": 2250.072,
+    "power_std_kw": 52.097
+   },
+   {
+    "bin_centre": 14.5,
+    "n": 7588,
+    "ws_mean": 14.488,
+    "power_mean_kw": 2270.132,
+    "power_std_kw": 38.496
+   },
+   {
+    "bin_centre": 15.0,
+    "n": 5893,
+    "ws_mean": 14.99,
+    "power_mean_kw": 2282.432,
+    "power_std_kw": 28.528
+   },
+   {
+    "bin_centre": 15.5,
+    "n": 4651,
+    "ws_mean": 15.494,
+    "power_mean_kw": 2288.329,
+    "power_std_kw": 34.922
+   },
+   {
+    "bin_centre": 16.0,
+    "n": 3645,
+    "ws_mean": 15.991,
+    "power_mean_kw": 2291.822,
+    "power_std_kw": 18.658
+   },
+   {
+    "bin_centre": 16.5,
+    "n": 2671,
+    "ws_mean": 16.497,
+    "power_mean_kw": 2294.192,
+    "power_std_kw": 12.539
+   },
+   {
+    "bin_centre": 17.0,
+    "n": 2031,
+    "ws_mean": 16.993,
+    "power_mean_kw": 2295.091,
+    "power_std_kw": 8.48
+   },
+   {
+    "bin_centre": 17.5,
+    "n": 1482,
+    "ws_mean": 17.49,
+    "power_mean_kw": 2293.394,
+    "power_std_kw": 55.485
+   },
+   {
+    "bin_centre": 18.0,
+    "n": 1144,
+    "ws_mean": 17.988,
+    "power_mean_kw": 2291.111,
+    "power_std_kw": 83.053
+   },
+   {
+    "bin_centre": 18.5,
+    "n": 808,
+    "ws_mean": 18.484,
+    "power_mean_kw": 2294.123,
+    "power_std_kw": 8.181
+   },
+   {
+    "bin_centre": 19.0,
+    "n": 584,
+    "ws_mean": 18.98,
+    "power_mean_kw": 2282.804,
+    "power_std_kw": 135.325
+   },
+   {
+    "bin_centre": 19.5,
+    "n": 412,
+    "ws_mean": 19.482,
+    "power_mean_kw": 2267.837,
+    "power_std_kw": 202.854
+   },
+   {
+    "bin_centre": 20.0,
+    "n": 300,
+    "ws_mean": 19.985,
+    "power_mean_kw": 2231.039,
+    "power_std_kw": 318.523
+   },
+   {
+    "bin_centre": 20.5,
+    "n": 200,
+    "ws_mean": 20.474,
+    "power_mean_kw": 2215.161,
+    "power_std_kw": 365.287
+   },
+   {
+    "bin_centre": 21.0,
+    "n": 91,
+    "ws_mean": 20.995,
+    "power_mean_kw": 2221.594,
+    "power_std_kw": 358.731
+   },
+   {
+    "bin_centre": 21.5,
+    "n": 74,
+    "ws_mean": 21.472,
+    "power_mean_kw": 2214.495,
+    "power_std_kw": 325.46
+   },
+   {
+    "bin_centre": 22.0,
+    "n": 34,
+    "ws_mean": 21.966,
+    "power_mean_kw": 2110.682,
+    "power_std_kw": 519.481
+   }
+  ],
+  "app_curve": [
+   {
+    "wind_speed": 1.02,
+    "power_kw": 0.0
+   },
+   {
+    "wind_speed": 1.51,
+    "power_kw": 0.0
+   },
+   {
+    "wind_speed": 2.04,
+    "power_kw": 0.0
+   },
+   {
+    "wind_speed": 2.48,
+    "power_kw": 0.0
+   },
+   {
+    "wind_speed": 3.0,
+    "power_kw": 5.6
+   },
+   {
+    "wind_speed": 3.51,
+    "power_kw": 34.6
+   },
+   {
+    "wind_speed": 4.01,
+    "power_kw": 67.6
+   },
+   {
+    "wind_speed": 4.5,
+    "power_kw": 107.5
+   },
+   {
+    "wind_speed": 5.0,
+    "power_kw": 158.2
+   },
+   {
+    "wind_speed": 5.5,
+    "power_kw": 222.9
+   },
+   {
+    "wind_speed": 6.0,
+    "power_kw": 306.0
+   },
+   {
+    "wind_speed": 6.5,
+    "power_kw": 405.0
+   },
+   {
+    "wind_speed": 7.0,
+    "power_kw": 516.1
+   },
+   {
+    "wind_speed": 7.5,
+    "power_kw": 641.1
+   },
+   {
+    "wind_speed": 8.0,
+    "power_kw": 780.9
+   },
+   {
+    "wind_speed": 8.49,
+    "power_kw": 932.5
+   },
+   {
+    "wind_speed": 8.99,
+    "power_kw": 1093.2
+   },
+   {
+    "wind_speed": 9.49,
+    "power_kw": 1255.7
+   },
+   {
+    "wind_speed": 9.99,
+    "power_kw": 1417.0
+   },
+   {
+    "wind_speed": 10.5,
+    "power_kw": 1575.5
+   },
+   {
+    "wind_speed": 11.0,
+    "power_kw": 1726.2
+   },
+   {
+    "wind_speed": 11.5,
+    "power_kw": 1865.5
+   },
+   {
+    "wind_speed": 12.0,
+    "power_kw": 1987.4
+   },
+   {
+    "wind_speed": 12.49,
+    "power_kw": 2088.5
+   },
+   {
+    "wind_speed": 12.99,
+    "power_kw": 2164.3
+   },
+   {
+    "wind_speed": 13.49,
+    "power_kw": 2217.8
+   },
+   {
+    "wind_speed": 13.99,
+    "power_kw": 2250.1
+   },
+   {
+    "wind_speed": 14.49,
+    "power_kw": 2270.1
+   },
+   {
+    "wind_speed": 14.99,
+    "power_kw": 2282.4
+   },
+   {
+    "wind_speed": 15.49,
+    "power_kw": 2288.3
+   },
+   {
+    "wind_speed": 15.99,
+    "power_kw": 2291.8
+   },
+   {
+    "wind_speed": 16.5,
+    "power_kw": 2294.2
+   },
+   {
+    "wind_speed": 16.99,
+    "power_kw": 2295.1
+   },
+   {
+    "wind_speed": 17.49,
+    "power_kw": 2293.4
+   },
+   {
+    "wind_speed": 17.99,
+    "power_kw": 2291.1
+   },
+   {
+    "wind_speed": 18.48,
+    "power_kw": 2294.1
+   },
+   {
+    "wind_speed": 18.98,
+    "power_kw": 2282.8
+   },
+   {
+    "wind_speed": 19.48,
+    "power_kw": 2267.8
+   },
+   {
+    "wind_speed": 19.98,
+    "power_kw": 2231.0
+   },
+   {
+    "wind_speed": 20.47,
+    "power_kw": 2215.2
+   },
+   {
+    "wind_speed": 21.0,
+    "power_kw": 2221.6
+   },
+   {
+    "wind_speed": 21.47,
+    "power_kw": 2214.5
+   },
+   {
+    "wind_speed": 21.97,
+    "power_kw": 2110.7
+   }
+  ]
+ },
+ "published_reference": {
+  "source": "renewables-ninja/vwf, power_curves/Wind Turbine Power Curves ~ 5 (0.01ms with 0.00 w smoother).csv, commit 5ce182d0",
+  "column": "Siemens.SWT.2.3.82",
+  "licence_note": "The VWF power_curves folder is excluded from its BSD licence and remains the property of its copyright holders, so only summary statistics are stored here, not the curve."
+ },
+ "check": {
+  "zip": "2020.zip",
+  "filter_counts": {
+   "records": 1101528,
+   "with_wind_and_power": 1101524,
+   "ready_full_period": 1058261,
+   "no_stop_active": 1058032,
+   "not_curtailed": 1005007,
+   "wind_speed_at_least_min_ws": 995074
+  },
+  "measured_mean_power_kw": 687.6,
+  "bins": [
+   {
+    "bin_centre": 1.0,
+    "n": 14088,
+    "ws_mean": 1.018,
+    "power_mean_kw": -10.001,
+    "power_std_kw": 0.632
+   },
+   {
+    "bin_centre": 1.5,
+    "n": 20543,
+    "ws_mean": 1.516,
+    "power_mean_kw": -10.666,
+    "power_std_kw": 1.38
+   },
+   {
+    "bin_centre": 2.0,
+    "n": 41007,
+    "ws_mean": 2.041,
+    "power_mean_kw": -12.961,
+    "power_std_kw": 2.05
+   },
+   {
+    "bin_centre": 2.5,
+    "n": 54919,
+    "ws_mean": 2.487,
+    "power_mean_kw": -12.198,
+    "power_std_kw": 4.421
+   },
+   {
+    "bin_centre": 3.0,
+    "n": 36187,
+    "ws_mean": 2.992,
+    "power_mean_kw": 2.869,
+    "power_std_kw": 12.418
+   },
+   {
+    "bin_centre": 3.5,
+    "n": 41157,
+    "ws_mean": 3.513,
+    "power_mean_kw": 32.146,
+    "power_std_kw": 16.22
+   },
+   {
+    "bin_centre": 4.0,
+    "n": 52117,
+    "ws_mean": 4.008,
+    "power_mean_kw": 65.302,
+    "power_std_kw": 19.499
+   },
+   {
+    "bin_centre": 4.5,
+    "n": 56053,
+    "ws_mean": 4.501,
+    "power_mean_kw": 105.5,
+    "power_std_kw": 25.378
+   },
+   {
+    "bin_centre": 5.0,
+    "n": 56417,
+    "ws_mean": 5.0,
+    "power_mean_kw": 156.213,
+    "power_std_kw": 34.692
+   },
+   {
+    "bin_centre": 5.5,
+    "n": 54873,
+    "ws_mean": 5.499,
+    "power_mean_kw": 221.757,
+    "power_std_kw": 48.619
+   },
+   {
+    "bin_centre": 6.0,
+    "n": 53278,
+    "ws_mean": 5.999,
+    "power_mean_kw": 305.85,
+    "power_std_kw": 63.208
+   },
+   {
+    "bin_centre": 6.5,
+    "n": 51800,
+    "ws_mean": 6.499,
+    "power_mean_kw": 406.25,
+    "power_std_kw": 74.97
+   },
+   {
+    "bin_centre": 7.0,
+    "n": 50040,
+    "ws_mean": 6.999,
+    "power_mean_kw": 519.458,
+    "power_std_kw": 85.639
+   },
+   {
+    "bin_centre": 7.5,
+    "n": 48360,
+    "ws_mean": 7.498,
+    "power_mean_kw": 645.07,
+    "power_std_kw": 97.079
+   },
+   {
+    "bin_centre": 8.0,
+    "n": 45026,
+    "ws_mean": 7.996,
+    "power_mean_kw": 783.837,
+    "power_std_kw": 105.738
+   },
+   {
+    "bin_centre": 8.5,
+    "n": 40590,
+    "ws_mean": 8.496,
+    "power_mean_kw": 934.064,
+    "power_std_kw": 114.334
+   },
+   {
+    "bin_centre": 9.0,
+    "n": 35602,
+    "ws_mean": 8.995,
+    "power_mean_kw": 1092.5,
+    "power_std_kw": 118.979
+   },
+   {
+    "bin_centre": 9.5,
+    "n": 31553,
+    "ws_mean": 9.495,
+    "power_mean_kw": 1252.982,
+    "power_std_kw": 120.759
+   },
+   {
+    "bin_centre": 10.0,
+    "n": 28093,
+    "ws_mean": 9.994,
+    "power_mean_kw": 1414.083,
+    "power_std_kw": 120.943
+   },
+   {
+    "bin_centre": 10.5,
+    "n": 25181,
+    "ws_mean": 10.496,
+    "power_mean_kw": 1571.393,
+    "power_std_kw": 120.019
+   },
+   {
+    "bin_centre": 11.0,
+    "n": 22344,
+    "ws_mean": 10.996,
+    "power_mean_kw": 1720.173,
+    "power_std_kw": 117.197
+   },
+   {
+    "bin_centre": 11.5,
+    "n": 20186,
+    "ws_mean": 11.496,
+    "power_mean_kw": 1857.345,
+    "power_std_kw": 111.604
+   },
+   {
+    "bin_centre": 12.0,
+    "n": 17594,
+    "ws_mean": 11.995,
+    "power_mean_kw": 1979.357,
+    "power_std_kw": 102.983
+   },
+   {
+    "bin_centre": 12.5,
+    "n": 16001,
+    "ws_mean": 12.495,
+    "power_mean_kw": 2082.85,
+    "power_std_kw": 94.761
+   },
+   {
+    "bin_centre": 13.0,
+    "n": 13911,
+    "ws_mean": 12.994,
+    "power_mean_kw": 2158.564,
+    "power_std_kw": 77.561
+   },
+   {
+    "bin_centre": 13.5,
+    "n": 11715,
+    "ws_mean": 13.494,
+    "power_mean_kw": 2210.923,
+    "power_std_kw": 62.734
+   },
+   {
+    "bin_centre": 14.0,
+    "n": 10191,
+    "ws_mean": 13.993,
+    "power_mean_kw": 2246.591,
+    "power_std_kw": 49.59
+   },
+   {
+    "bin_centre": 14.5,
+    "n": 8425,
+    "ws_mean": 14.493,
+    "power_mean_kw": 2267.001,
+    "power_std_kw": 38.269
+   },
+   {
+    "bin_centre": 15.0,
+    "n": 7090,
+    "ws_mean": 14.992,
+    "power_mean_kw": 2280.326,
+    "power_std_kw": 28.339
+   },
+   {
+    "bin_centre": 15.5,
+    "n": 5875,
+    "ws_mean": 15.492,
+    "power_mean_kw": 2287.612,
+    "power_std_kw": 20.451
+   },
+   {
+    "bin_centre": 16.0,
+    "n": 4907,
+    "ws_mean": 15.992,
+    "power_mean_kw": 2291.587,
+    "power_std_kw": 15.511
+   },
+   {
+    "bin_centre": 16.5,
+    "n": 4076,
+    "ws_mean": 16.496,
+    "power_mean_kw": 2293.21,
+    "power_std_kw": 12.586
+   },
+   {
+    "bin_centre": 17.0,
+    "n": 3569,
+    "ws_mean": 16.996,
+    "power_mean_kw": 2293.333,
+    "power_std_kw": 16.18
+   },
+   {
+    "bin_centre": 17.5,
+    "n": 2874,
+    "ws_mean": 17.492,
+    "power_mean_kw": 2293.202,
+    "power_std_kw": 16.08
+   },
+   {
+    "bin_centre": 18.0,
+    "n": 2284,
+    "ws_mean": 17.997,
+    "power_mean_kw": 2292.945,
+    "power_std_kw": 10.011
+   },
+   {
+    "bin_centre": 18.5,
+    "n": 1818,
+    "ws_mean": 18.49,
+    "power_mean_kw": 2292.674,
+    "power_std_kw": 8.956
+   },
+   {
+    "bin_centre": 19.0,
+    "n": 1357,
+    "ws_mean": 18.991,
+    "power_mean_kw": 2291.187,
+    "power_std_kw": 10.923
+   },
+   {
+    "bin_centre": 19.5,
+    "n": 1134,
+    "ws_mean": 19.486,
+    "power_mean_kw": 2289.793,
+    "power_std_kw": 11.799
+   },
+   {
+    "bin_centre": 20.0,
+    "n": 902,
+    "ws_mean": 19.987,
+    "power_mean_kw": 2288.009,
+    "power_std_kw": 14.288
+   },
+   {
+    "bin_centre": 20.5,
+    "n": 690,
+    "ws_mean": 20.493,
+    "power_mean_kw": 2285.109,
+    "power_std_kw": 19.163
+   },
+   {
+    "bin_centre": 21.0,
+    "n": 463,
+    "ws_mean": 20.981,
+    "power_mean_kw": 2281.226,
+    "power_std_kw": 29.526
+   },
+   {
+    "bin_centre": 21.5,
+    "n": 349,
+    "ws_mean": 21.489,
+    "power_mean_kw": 2279.628,
+    "power_std_kw": 22.965
+   },
+   {
+    "bin_centre": 22.0,
+    "n": 197,
+    "ws_mean": 21.992,
+    "power_mean_kw": 2271.21,
+    "power_std_kw": 29.74
+   },
+   {
+    "bin_centre": 22.5,
+    "n": 132,
+    "ws_mean": 22.455,
+    "power_mean_kw": 2248.201,
+    "power_std_kw": 48.74
+   },
+   {
+    "bin_centre": 23.0,
+    "n": 60,
+    "ws_mean": 22.987,
+    "power_mean_kw": 2203.595,
+    "power_std_kw": 69.257
+   }
+  ],
+  "curves_applied_to_check_records": {
+   "fitted": {
+    "mean_power_kw": 690.6,
+    "bias_kw": 3.0,
+    "bias_pct_of_measured": 0.43,
+    "mae_kw": 44.3,
+    "speed_at_50pct_rated_ms": 9.17,
+    "speed_at_95pct_rated_ms": 13.19
+   },
+   "generic_cubic_previous": {
+    "mean_power_kw": 493.8,
+    "bias_kw": -193.8,
+    "bias_pct_of_measured": -28.18,
+    "mae_kw": 225.4,
+    "speed_at_50pct_rated_ms": 10.35,
+    "speed_at_95pct_rated_ms": 11.87
+   },
+   "published_vwf": {
+    "mean_power_kw": 669.3,
+    "bias_kw": -18.3,
+    "bias_pct_of_measured": -2.66,
+    "mae_kw": 51.2,
+    "speed_at_50pct_rated_ms": 9.32,
+    "speed_at_95pct_rated_ms": 13.02
+   },
+   "fitted_on_check_year": {
+    "mean_power_kw": 689.6,
+    "bias_kw": 2.1,
+    "bias_pct_of_measured": 0.3,
+    "mae_kw": 44.1,
+    "speed_at_50pct_rated_ms": 9.17,
+    "speed_at_95pct_rated_ms": 13.25
+   }
+  }
+ },
+ "curves_applied_to_fit_records": {
+  "fitted": {
+   "mean_power_kw": 645.3,
+   "bias_kw": 1.9,
+   "bias_pct_of_measured": 0.3,
+   "mae_kw": 43.3,
+   "speed_at_50pct_rated_ms": 9.17,
+   "speed_at_95pct_rated_ms": 13.19
+  },
+  "generic_cubic_previous": {
+   "mean_power_kw": 442.7,
+   "bias_kw": -200.7,
+   "bias_pct_of_measured": -31.19,
+   "mae_kw": 229.6,
+   "speed_at_50pct_rated_ms": 10.35,
+   "speed_at_95pct_rated_ms": 11.87
+  },
+  "published_vwf": {
+   "mean_power_kw": 622.8,
+   "bias_kw": -20.6,
+   "bias_pct_of_measured": -3.2,
+   "mae_kw": 50.7,
+   "speed_at_50pct_rated_ms": 9.32,
+   "speed_at_95pct_rated_ms": 13.02
+  },
+  "fitted_on_check_year": {
+   "mean_power_kw": 644.3,
+   "bias_kw": 0.9,
+   "bias_pct_of_measured": 0.14,
+   "mae_kw": 43.3,
+   "speed_at_50pct_rated_ms": 9.17,
+   "speed_at_95pct_rated_ms": 13.25
+  }
+ },
+ "pairwise_max_difference": {
+  "fitted vs generic_cubic_previous": {
+   "first_minus_second_kw": 535.8,
+   "at_ms": 8.88
+  },
+  "fitted vs published_vwf": {
+   "first_minus_second_kw": -69.6,
+   "at_ms": 20.0
+  },
+  "fitted vs fitted_on_check_year": {
+   "first_minus_second_kw": -57.6,
+   "at_ms": 20.0
+  },
+  "generic_cubic_previous vs published_vwf": {
+   "first_minus_second_kw": -481.5,
+   "at_ms": 9.02
+  },
+  "generic_cubic_previous vs fitted_on_check_year": {
+   "first_minus_second_kw": -534.9,
+   "at_ms": 8.9
+  },
+  "published_vwf vs fitted_on_check_year": {
+   "first_minus_second_kw": -57.9,
+   "at_ms": 8.2
+  }
+ }
+}
