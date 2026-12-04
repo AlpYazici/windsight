@@ -1,7 +1,7 @@
 {
   "command": "python scripts/evaluate.py --datasets hill_of_towie --n_samples 50 --pred_horizons 24,48,72,168 --origin_stride 720 --seed 0 --device mps --output_dir outputs/evaluation/baselines_hot2020",
-  "model_path": "/Users/main/Dev/windsight/models/windfm",
-  "tokenizer_path": "/Users/main/Dev/windsight/models/windfm-tokenizer",
+  "model_path": "models/windfm",
+  "tokenizer_path": "models/windfm-tokenizer",
   "pred_horizons": [
     24,
     48,

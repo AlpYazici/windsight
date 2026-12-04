@@ -1,7 +1,7 @@
 {
  "results_file": "fit_swt23vs82.json",
  "command_recorded_by_script": "python scripts/fit_power_curve.py --fit_zip data/hill_of_towie/raw/2019/2019.zip --check_zip data/hill_of_towie/raw/2020.zip --reference_csv 'data/power_curves/raw/Wind Turbine Power Curves ~ 5 (0.01ms with 0.00 w smoother).csv' --out outputs/evaluation/power_curve_hot/fit_swt23vs82.json",
- "command_as_run": "cd <repo root> && /Users/main/venvs/windsight/bin/python -I -B scripts/fit_power_curve.py --fit_zip data/hill_of_towie/raw/2019/2019.zip --check_zip data/hill_of_towie/raw/2020.zip --reference_csv 'data/power_curves/raw/Wind Turbine Power Curves ~ 5 (0.01ms with 0.00 w smoother).csv' --out outputs/evaluation/power_curve_hot/fit_swt23vs82.json",
+ "command_as_run": "cd <repo root> && python -I -B scripts/fit_power_curve.py --fit_zip data/hill_of_towie/raw/2019/2019.zip --check_zip data/hill_of_towie/raw/2020.zip --reference_csv 'data/power_curves/raw/Wind Turbine Power Curves ~ 5 (0.01ms with 0.00 w smoother).csv' --out outputs/evaluation/power_curve_hot/fit_swt23vs82.json",
  "environment": {
   "python": "3.12.13",
   "pandas": "3.1.2",
@@ -30,5 +30,6 @@
   "curves_applied_to_*_records": "each curve applied to every filtered 10-minute record's nacelle wind speed; bias and MAE are against the measured 10-minute mean power",
   "pairwise_max_difference": "largest signed gap between two curves on 0-20 m/s in 0.01 m/s steps",
   "generic_cubic_previous": "the curve data/turbine_specs.json held for this turbine before this change"
- }
+ },
+ "path_note": "Machine-specific paths are replaced by placeholders: <repo root> is the repository checkout, <helper dir> a git-ignored directory that held the helper scripts (their sources are embedded in this file or in the result file), <extra site-packages> the second environment's site-packages. Notes about the local set-up were reworded; no number was changed."
 }

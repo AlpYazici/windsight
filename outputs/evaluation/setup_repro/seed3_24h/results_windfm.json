@@ -1,6 +1,6 @@
 {
-  "model_path": "/Users/main/Dev/windsight/models/windfm",
-  "tokenizer_path": "/Users/main/Dev/windsight/models/windfm-tokenizer",
+  "model_path": "models/windfm",
+  "tokenizer_path": "models/windfm-tokenizer",
   "pred_horizons": [
     24
   ],
