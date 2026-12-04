@@ -73,7 +73,7 @@ Open http://localhost:3001 in your browser.
 1. Search for a city or click on the map to select a location
 2. Choose a turbine model from the dropdown (13 models available)
 3. Click **Generate Forecast**
-4. View 7-day hourly power forecast with P5-P95 confidence bands
+4. View the 7-day hourly power forecast: the median of sampled WindFM forecasts (30 by default) with their 5th-95th and 25th-75th percentile bands
 
 ### API
 
@@ -93,11 +93,30 @@ curl -X POST http://localhost:8000/forecast \
 If the model cannot run (missing weights, import error, weather or inference failure), `POST /forecast` returns HTTP 503 with the reason and no forecast; `/health` reports `pipeline_available` and `pipeline_error`. For frontend work without the model, start the API with `WINDSIGHT_DEMO_MODE=1`: `/forecast` then skips WindFM and returns the Open-Meteo wind forecast run through the power curve with hand-set bands, marked `"source": "demo"` with a `notice`. Demo mode is off by default.
 
 The forecast response includes:
-- 168 hourly timesteps with P5/P25/P50/P75/P95 percentiles (kW) — confidence bands are estimated from wind speed uncertainty, not from multiple model samples. Set `SAMPLE_COUNT >= 20` in `src/pipeline/predictor.py` for true probabilistic bands.
-- Daily energy production (MWh)
-- Capacity factor
+- 168 hourly timesteps (kW): `p50` (repeated as `power_kw`) is the median and `p5`/`p25`/`p75`/`p95` are the empirical percentiles of `n_samples` sampled WindFM forecasts. Before the percentiles are taken, each sample is clipped to [0, rated power] and set to 0 where the forecast wind is below cut-in or above cut-out.
+- Daily energy production (MWh) and capacity factor, both computed from the hourly median
 - Location metadata (elevation)
-- `source` (`"windfm"`, or `"demo"` in demo mode) and `notice` (set only in demo mode)
+- `n_samples` and `band_method`, a sentence stating how the numbers above were obtained
+- `source` (`"windfm"`, or `"demo"` in demo mode) and `notice` (set only in demo mode). In demo mode `n_samples` is null and `band_method` says the bands are hand-set.
+
+#### Sample count and response time
+
+`WINDSIGHT_SAMPLE_COUNT` sets how many futures are sampled per forecast (default 30, minimum 20); from Python, pass `predict(..., sample_count=N)`. One 7-day forecast for Hill of Towie (SWT-2.3-VS-82) on an Apple M5 Pro, with weather fetched once and 8 repeats per row, measured with `scripts/time_app_forecast.py` ([`outputs/evaluation/app_bands/`](outputs/evaluation/app_bands/)):
+
+| Samples | Time per forecast, MPS (median) | 7-day energy: SD between repeats | Median line: SD between repeats (hourly mean) | 5–95% band coverage if perfectly calibrated |
+|---|---|---|---|---|
+| 20 | 6.9 s | 14.0 MWh (10%) | 266 kW | 81% |
+| **30** | **9.3 s** | **11.5 MWh (9%)** | **192 kW** | **84%** |
+| 40 | 11.8 s | 11.1 MWh (8%) | 166 kW | 86% |
+| 50 | 14.3 s | 11.0 MWh (8%) | 160 kW | 86.5% |
+| 100 | 28.4 s | 8.2 MWh (6%) | 123 kW | 88% |
+
+- **Why 30:** it is the largest multiple of 10 that keeps a forecast under 10 s on this machine. Each extra sample costs about 0.25 to 0.28 s. The first forecast after start-up took 1.5 to 1.8 s longer.
+- **What fewer samples cost:** the band and the median move more between two runs on identical inputs. With 30 samples, the 7-day energy differed between repeats by 11.5 MWh (SD), about 9% of the mean. With 8 repeats, each SD in the table is itself uncertain by roughly a quarter.
+- **What the band is:** the 5th to 95th percentile of N samples, not a 90% interval. Even if WindFM's samples were perfectly calibrated, that band would contain the outcome only about 0.9 × (N − 1) / (N + 1) of the time.
+- **Sampling speed:** samples are drawn 50 per forward pass. In passes of 10 (the earlier setting), 30 samples took 13.0 s and 50 took 21.3 s.
+- **On CPU** (same machine), 30 samples took 27.7 s and 50 took 45.0 s.
+- **Not yet validated:** these bands have not been checked against measured output. The Hill of Towie coverage figures under [Evaluation](#evaluation) come from WindFM continuing measured turbine history with unclipped samples, not from this weather-driven pipeline.
 
 ### Python
 
@@ -193,6 +212,7 @@ windsight/
 │   └── evaluation/metrics.py # MAE, RMSE, CRPS, calibration
 ├── scripts/evaluate.py       # Cross-geography evaluation
 ├── scripts/fit_power_curve.py  # Empirical SWT-2.3-VS-82 curve from Hill of Towie SCADA
+├── scripts/time_app_forecast.py  # App forecast time and band repeatability vs sample count
 ├── data/turbine_specs.json   # 13 turbine specs, curve type and source per turbine
 ├── data/power_curves/        # Vendored oedb curves (ODbL-1.0) and source notes
 ├── WindFM/                   # WindFM model code (submodule)

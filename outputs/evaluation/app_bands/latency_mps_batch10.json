@@ -1,0 +1,97 @@
+{
+  "command": "python scripts/time_app_forecast.py --sample_counts 30,50 --repeats 3 --batch_size 10 --output outputs/evaluation/app_bands/latency_mps_batch10.json",
+  "git_commit": "550513ef6a376a43b878b7f5af845f7777d7e5c5",
+  "git_dirty": false,
+  "what_is_timed": "src.pipeline.predictor.predict() for one 168-hour forecast: model load, feature preparation, WindFM sampling, post-processing, live elevation lookup. Weather is fetched once and reused (fetch time below).",
+  "location": {
+    "lat": 57.5058,
+    "lon": -3.0684
+  },
+  "turbine": "Siemens SWT-2.3-VS-82",
+  "device": "mps",
+  "samples_per_forward_pass": 10,
+  "temperature": 1.0,
+  "top_p": 1.0,
+  "context_hours_at_cold_start": 259,
+  "weather_fetch_seconds": 0.12,
+  "cold_start": {
+    "n_samples": 30,
+    "seconds": 14.76
+  },
+  "environment": {
+    "python": "3.12.13",
+    "torch": "2.15.0",
+    "numpy": "2.5.5",
+    "machine": "arm64",
+    "chip": "Apple M5 Pro",
+    "os": "macOS-27.2.1-arm64-arm-64bit"
+  },
+  "results": [
+    {
+      "n_samples": 30,
+      "repeats": 3,
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "seconds": [
+        12.99,
+        13.24,
+        13.0
+      ],
+      "seconds_median": 13.0,
+      "seconds_min": 12.99,
+      "seconds_max": 13.24,
+      "peak_mps_driver_mb": 1106,
+      "origins": [
+        "2026-12-04T19:00:00+00:00"
+      ],
+      "band_repeatability": {
+        "mean_p5_p95_width_kw": 1946.9,
+        "between_run_sd_kw_mean_over_hours": {
+          "P5": 41.2,
+          "P50": 178.2,
+          "P95": 144.6
+        },
+        "between_run_sd_p95_over_mean_width": 0.0743,
+        "between_run_sd_p5_over_mean_width": 0.0212,
+        "energy_7d_mwh_mean": 134.04,
+        "energy_7d_mwh_between_run_sd": 4.55
+      }
+    },
+    {
+      "n_samples": 50,
+      "repeats": 3,
+      "seeds": [
+        4,
+        5,
+        6
+      ],
+      "seconds": [
+        21.07,
+        21.29,
+        21.69
+      ],
+      "seconds_median": 21.29,
+      "seconds_min": 21.07,
+      "seconds_max": 21.69,
+      "peak_mps_driver_mb": 1106,
+      "origins": [
+        "2026-12-04T19:00:00+00:00"
+      ],
+      "band_repeatability": {
+        "mean_p5_p95_width_kw": 2053.6,
+        "between_run_sd_kw_mean_over_hours": {
+          "P5": 36.7,
+          "P50": 163.1,
+          "P95": 70.6
+        },
+        "between_run_sd_p95_over_mean_width": 0.0344,
+        "between_run_sd_p5_over_mean_width": 0.0179,
+        "energy_7d_mwh_mean": 136.49,
+        "energy_7d_mwh_between_run_sd": 14.57
+      }
+    }
+  ]
+}

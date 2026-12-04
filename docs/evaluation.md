@@ -56,7 +56,7 @@ hours have the same distribution as a shorter run.
 
 | Method | Forecast for hours 1..h after the origin |
 |---|---|
-| WindFM | Median of the 50 samples (the line the app plots as P50). |
+| WindFM | Median of the 50 samples (the statistic the app plots as P50, from its own 30 samples by default). |
 | persistence | Last measured hourly power before the origin, repeated. |
 | climatology | The turbine's mean hourly power over all of 2019 (0.47 to 0.82 MW across turbines). |
 | climatology (median) | The median of the same 2019 hours. A constant forecast has its lowest MAE at the median. |
