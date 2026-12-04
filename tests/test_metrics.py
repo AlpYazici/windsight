@@ -21,6 +21,8 @@ from src.evaluation.metrics import (
     reliability_diagram,
     compute_all_metrics,
     compute_percentiles,
+    skill_score,
+    block_bootstrap,
 )
 
 
@@ -328,3 +330,72 @@ class TestComputeAllMetrics:
         assert 0.0 <= result["coverage_90"] <= 1.0
         assert 0.0 <= result["coverage_50"] <= 1.0
         assert result["pi_width_90"] >= result["pi_width_50"]
+
+
+# ---------------------------------------------------------------------------
+# Comparison against a reference forecast
+# ---------------------------------------------------------------------------
+
+class TestSkillScore:
+    def test_equal_errors_zero(self):
+        assert skill_score(0.4, 0.4) == 0.0
+
+    def test_half_error(self):
+        assert np.isclose(skill_score(0.2, 0.4), 0.5)
+
+    def test_worse_model_negative(self):
+        assert np.isclose(skill_score(0.8, 0.4), -1.0)
+
+    def test_returns_float(self):
+        assert isinstance(skill_score(np.float64(1.0), np.float64(2.0)), float)
+
+
+class TestBlockBootstrap:
+    def test_shape_and_reproducible(self):
+        rng = np.random.default_rng(0)
+        sums = rng.uniform(0, 1, (40, 2))
+        blocks = np.repeat(np.arange(10), 4)
+        stat = lambda s: s[0] / s[1]
+        a = block_bootstrap(sums, blocks, stat, n_boot=300, seed=7)
+        b = block_bootstrap(sums, blocks, stat, n_boot=300, seed=7)
+        assert a.shape == (300,)
+        np.testing.assert_array_equal(a, b)
+
+    def test_whole_blocks_are_resampled(self):
+        # Block 0 totals 3, block 1 totals 30. A resample of 2 blocks can
+        # only total 6, 33 or 60; resampling single windows would also give
+        # values such as 2 + 10 = 12.
+        sums = np.array([[1.0], [2.0], [10.0], [20.0]])
+        blocks = np.array([0, 0, 1, 1])
+        vals = block_bootstrap(sums, blocks, lambda s: s[0], n_boot=500, seed=0)
+        assert set(np.unique(vals)) <= {6.0, 33.0, 60.0}
+        assert len(np.unique(vals)) == 3
+
+    def test_constant_ratio_has_no_spread(self):
+        # Every window has model error = 0.8 x reference error
+        ref = np.linspace(1.0, 5.0, 30)
+        sums = np.column_stack([0.8 * ref, ref])
+        blocks = np.arange(30) // 3
+        vals = block_bootstrap(
+            sums, blocks, lambda s: skill_score(s[0], s[1]), n_boot=200, seed=1
+        )
+        np.testing.assert_allclose(vals, 0.2)
+
+    def test_interval_contains_full_sample_skill(self):
+        rng = np.random.default_rng(3)
+        ref = rng.uniform(1.0, 2.0, 200)
+        model = ref * rng.uniform(0.7, 1.1, 200)
+        blocks = np.arange(200) // 5
+        vals = block_bootstrap(
+            np.column_stack([model, ref]), blocks,
+            lambda s: skill_score(s[0], s[1]), n_boot=1000, seed=0,
+        )
+        lo, hi = np.percentile(vals, [2.5, 97.5])
+        full = skill_score(model.sum(), ref.sum())
+        assert lo < full < hi
+        assert hi - lo < 0.1
+
+    def test_string_block_labels(self):
+        sums = np.array([[1.0], [2.0], [3.0]])
+        vals = block_bootstrap(sums, np.array(["a", "b", "a"]), lambda s: s[0], n_boot=50)
+        assert vals.shape == (50,)

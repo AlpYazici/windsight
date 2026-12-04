@@ -8,7 +8,7 @@ All functions expect numpy arrays:
 """
 
 import numpy as np
-from typing import Dict, List, Tuple
+from typing import Callable, Dict, List, Tuple
 
 
 # ---------------------------------------------------------------------------
@@ -217,3 +217,52 @@ def compute_all_metrics(
         "pi_width_90": pi_width(lower_5, upper_95),
         "pi_width_50": pi_width(lower_25, upper_75),
     }
+
+
+# ---------------------------------------------------------------------------
+# Comparison against a reference forecast
+# ---------------------------------------------------------------------------
+
+def skill_score(model_error: float, reference_error: float) -> float:
+    """Skill = 1 - model_error / reference_error.
+
+    Positive: the model's error is lower than the reference's; 0: equal;
+    negative: the model is worse.
+    """
+    return float(1.0 - model_error / reference_error)
+
+
+def block_bootstrap(
+    window_sums: np.ndarray,
+    blocks: np.ndarray,
+    statistic: Callable[[np.ndarray], float],
+    n_boot: int = 2000,
+    seed: int = 0,
+) -> np.ndarray:
+    """Block bootstrap of a statistic built from additive per-window sums.
+
+    Parameters
+    ----------
+    window_sums : ndarray of shape (n_windows, k)
+        Additive quantities per forecast window (e.g. sum of absolute errors
+        of two methods).
+    blocks : ndarray of shape (n_windows,)
+        Block label per window. Whole blocks are resampled with replacement,
+        so windows that share a block (e.g. overlapping weather) stay together.
+    statistic : callable
+        Maps a length-k vector of column sums to a float.
+
+    Returns
+    -------
+    ndarray of shape (n_boot,) with the statistic of each resample.
+    """
+    window_sums = np.asarray(window_sums, dtype=np.float64)
+    _, block_idx = np.unique(blocks, return_inverse=True)
+    n_blocks = block_idx.max() + 1
+    block_sums = np.zeros((n_blocks, window_sums.shape[1]))
+    np.add.at(block_sums, block_idx, window_sums)
+
+    rng = np.random.default_rng(seed)
+    draws = rng.integers(0, n_blocks, size=(n_boot, n_blocks))
+    resampled = block_sums[draws].sum(axis=1)  # (n_boot, k)
+    return np.array([statistic(s) for s in resampled])
