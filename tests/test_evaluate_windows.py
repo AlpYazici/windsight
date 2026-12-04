@@ -64,3 +64,9 @@ class TestSelectWindows:
         df = _turbine(30)
         positions, n_grid = evaluate.select_windows(df, T0, lookback=10, horizon=21, stride=20, offset=0)
         assert positions == [] and n_grid == 0
+
+
+def test_saved_model_paths_are_relative_to_project_root():
+    root = evaluate.PROJECT_ROOT
+    assert evaluate._relative_to_root(root / "models" / "windfm") == "models/windfm"
+    assert evaluate._relative_to_root(Path("/elsewhere/windfm")) == "/elsewhere/windfm"

@@ -677,8 +677,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--output_dir",
         type=str,
-        default="outputs/evaluation",
-        help="Directory for saving result files.",
+        default="outputs/evaluation/latest",
+        help="Directory for saving result files (the default keeps runs away from "
+             "the committed results in outputs/evaluation/).",
     )
     parser.add_argument(
         "--temperature",
@@ -710,6 +711,12 @@ def parse_args() -> argparse.Namespace:
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
+
+def _relative_to_root(path: Path) -> str:
+    """Path as stored in the results file: relative to the project root when
+    inside it, so saved results carry no machine-specific directories."""
+    return str(path.relative_to(PROJECT_ROOT)) if path.is_relative_to(PROJECT_ROOT) else str(path)
+
 
 def main():
     args = parse_args()
@@ -815,8 +822,8 @@ def main():
 
     output_payload = {
         "command": shlex.join(["python", "scripts/evaluate.py", *sys.argv[1:]]),
-        "model_path": str(model_path),
-        "tokenizer_path": str(tokenizer_path),
+        "model_path": _relative_to_root(model_path),
+        "tokenizer_path": _relative_to_root(tokenizer_path),
         "pred_horizons": pred_horizons,
         "n_samples": args.n_samples,
         "lookback": args.lookback,

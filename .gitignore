@@ -58,3 +58,6 @@ frontend/out/
 
 # HuggingFace cache
 .cache/
+
+# Default output directory of scripts/evaluate.py
+outputs/evaluation/latest/
