@@ -20,8 +20,10 @@ Raw numbers: [`outputs/evaluation/baselines_hot2020/`](../outputs/evaluation/bas
   (168 h) of the measured hours. With 50 samples, a perfectly calibrated band
   would cover about 86.5% (see Caveats).
 
-- **The app's own pipeline** (history built from weather, not measured):
-  same MAE as WindFM on measured history, but its bands hold only 71–73% of
+- **The app's own pipeline** (history built from weather, not measured): no
+  significant MAE difference from WindFM on measured history (skill +0.02,
+  95% CI −0.04 to +0.07 at 24 h), with a power curve fitted to this farm's
+  2019 SCADA and archive weather as history. Its bands hold only 71–73% of
   the measured hours. See
   [The app's own pipeline](#the-apps-own-pipeline-against-measured-output).
 
@@ -150,11 +152,11 @@ percentile of the turbine's 2019 hours.
   The app's weather-derived input is tested in
   [The app's own pipeline](#the-apps-own-pipeline-against-measured-output).
 - **Band coverage with 50 samples.** The bands are `np.percentile` of 50
-  samples. Even a perfectly calibrated forecast would show about 86.5%
-  coverage for the 5–95% band and 48.2% for the 25–75% band (400,000
-  simulated draws, in `provenance.json`). Against that reference, WindFM is
-  slightly too narrow at 24 h (82.7%, 46.2%) and close to calibrated from
-  48 h on.
+  samples. Even a perfectly calibrated forecast would show 86.5% coverage
+  for the 5–95% band and 48.0% for the 25–75% band: 0.9 × 49/51 and
+  0.5 × 49/51 (a 400,000-draw simulation in `provenance.json` agrees).
+  Against that reference, WindFM is slightly too narrow at 24 h (82.7%,
+  46.2%) and close to calibrated from 48 h on.
 - **Point forecast.** WindFM's point forecast is the sample median, which is
   the best choice for MAE but not for RMSE. Using the sample mean, WindFM's
   RMSE would be 0.613, 0.643, 0.655 and 0.684 MW against the blend's 0.589,
@@ -173,15 +175,19 @@ percentile of the turbine's 2019 hours.
 - **2020 was windier than 2019.** The farm-mean hourly power was 0.654 MW in
   2020 against 0.623 MW in 2019. That is normal year-to-year variation, which
   a climatology cannot know about.
-- **The README's evaluation table comes from the earlier protocol.** That
-  protocol used 5 turbines and 10 windows each, chosen separately for each
-  horizon from about 26 distinct days. A bug in WindFM's predictor also kept
-  only 24 samples at 24 h. Those windows were easier: persistence's 24 h MAE
-  on them is 0.364 MW, against 0.479 MW on the 216 windows here
+- **Earlier versions of the README reported numbers from an older
+  protocol** (`outputs/evaluation/results_windfm.json`). That protocol used 5
+  turbines and 10 windows each, chosen separately for each horizon from about
+  26 distinct days. A bug in WindFM's predictor also kept only 24 samples at
+  24 h. Those windows were easier: persistence's 24 h MAE on them is
+  0.364 MW, against 0.479 MW on the 216 windows here
   ([`old_windows_check.json`](../outputs/evaluation/baselines_hot2020/old_windows_check.json)).
   WindFM's 24 h skill against persistence on the old windows (0.11) is in line
-  with the 0.07 [0.00, 0.14] found here. The lower absolute MAE in the README
+  with the 0.07 [0.00, 0.14] found here. The lower absolute MAE reported then
   (0.323 MW, against 0.445 MW here) mostly reflects which windows were picked.
+  The current `evaluate.py` cannot regenerate those files (the old protocol
+  is in commit `bae686b`). The SDWPF numbers reported then come from the same
+  older protocol and were not re-run.
 - **Environment.** These numbers come from an existing interpreter (Python
   3.12, torch 2.13, pandas 3.0.5), not from a fresh install of
   `requirements.txt`. See `provenance.json`.
@@ -198,12 +204,17 @@ Raw numbers: [`outputs/evaluation/app_pipeline_hot2020/`](../outputs/evaluation/
 
 ### Result
 
-- **Weather history instead of measured history cost no point accuracy.**
+- **Weather history instead of measured history: no significant difference
+  in point accuracy, under conditions that favour the weather history.**
   With the same 50 samples, scored the same way, WindFM's MAE on
   weather-derived history is 0.436 / 0.482 / 0.503 / 0.522 MW at
   24 / 48 / 72 / 168 h. On measured history it is 0.445 / 0.485 / 0.503 /
-  0.534 MW. Every MAE and CRPS difference is a tie. RMSE ties up to 72 h and
-  is 3% lower on weather history at 168 h.
+  0.534 MW. Every MAE and CRPS difference is a tie (MAE skill +0.019,
+  95% CI −0.037 to +0.068 at 24 h), which is not the same as showing they are
+  equal. RMSE ties up to 72 h and is 3% lower on weather history at 168 h.
+  The power curve was fitted to this farm's 2019 SCADA, the history is
+  archive (analysis) weather rather than the live forecast API, and the
+  measured-history input has a yaw-averaging flaw (see the caveats below).
 - **The bands got worse.** On weather history the 5–95% band holds the
   measured output 74–76% of the time. On measured history it holds 83–86%,
   and a calibrated 50-sample band would hold about 86.5%. The band is 0.2 to
@@ -234,12 +245,14 @@ Raw numbers: [`outputs/evaluation/app_pipeline_hot2020/`](../outputs/evaluation/
   by 5–8%. The gain comes from knowing the calm hours in advance, so it is
   optimistic: the live app only has a forecast of the wind.
 
-So the defensible sentence about the app is: *on Hill of Towie 2020, without
-using weather of the forecast hours, the app's weather-driven pipeline was as
-accurate as WindFM on measured history (MAE 0.44 MW at 24 h, 19% of rating)
-and 9% better than persistence at 24 h (95% CI 0–16%). But its 5–95% band held
-only 71–73% of measured hours, and it lost to the persistence-to-climatology
-reference on RMSE.*
+So the defensible sentence about the app is: *on Hill of Towie 2020, with a
+power curve fitted to the farm's 2019 SCADA, archive weather as history and
+no weather of the forecast hours, the app's weather-driven pipeline showed no
+significant MAE difference from WindFM on measured history (MAE 0.44 MW at
+24 h, 19% of rating; skill +0.02, 95% CI −0.04 to +0.07) and its MAE was 9%
+lower than persistence at 24 h (95% CI 0–16%, a marginal result). But its
+5–95% band held only 71–73% of measured hours, and it lost to the
+persistence-to-climatology reference on RMSE.*
 
 ### Setup
 
@@ -267,12 +280,16 @@ operational runs, so it is close to an analysis. The live app instead takes
 the past 10 days from the forecast API (`past_days`): similar data, but not
 the same.
 
-**No archived forecasts for 2020.** Open-Meteo has none for this site and
-year:
-- The Historical Forecast API returned only nulls for 2020 for every named
-  model tried (GFS, ICON, ECMWF IFS 0.25°, UKMO, Météo-France). Its default
-  returned the archive values.
-- The Previous Runs API also returned nulls.
+**No archived forecasts for 2020.** Open-Meteo appears to have none for
+this site and year:
+- The Historical Forecast API returned only nulls for the probed day
+  (2020-06-01) for every named model tried (GFS, ICON, ECMWF IFS 0.25°,
+  UKMO, Météo-France). Its default returned the archive values (probed for
+  2020-01-01).
+- The Previous Runs API also returned nulls for 2020-06-01.
+
+Only these single days were probed, so this is strong evidence, not proof,
+that no archived forecasts exist for the whole year.
 
 The requests and answers are in
 [`open_meteo_coverage.json`](../outputs/evaluation/app_pipeline_hot2020/open_meteo_coverage.json).
@@ -403,8 +420,16 @@ so single turbines can do much worse.
 - **Favourable to the app.** The SWT-2.3-VS-82 curve was fitted on 2019 SCADA
   from these turbines. It is therefore in-sample for the site and
   out-of-sample only in time. At other sites the app uses a published or
-  generic curve. The generic cubic curve underestimated this farm's 2020
-  output by 28% ([`power_curve_hot/`](../outputs/evaluation/power_curve_hot/)).
+  generic curve. Applied to the nacelle wind of the 2020 normal-operation
+  10-minute records, the generic cubic curve this repository used before
+  gave a mean power 28% below the measured mean
+  ([`power_curve_hot/`](../outputs/evaluation/power_curve_hot/)).
+- **The measured-history input has a direction flaw.** `hot_loader.py`
+  averages the 10-minute yaw position (the wind-direction proxy) into hours
+  as plain numbers, so an hour that straddles north (say 350° and 10°)
+  becomes about 180°. This most likely hurts the measured-history run, and
+  so tilts the comparison of the two histories towards the weather history.
+  Its size was not measured.
 - **The archive history is slightly better than what was known in real
   time.** The last hours before each origin come from an analysis, which can
   include observations made shortly after those hours.
