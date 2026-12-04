@@ -78,10 +78,13 @@ WEATHER_CACHE_DIR = PROJECT_ROOT / "data" / "open_meteo" / "raw"
 SKILL_REFS = {
     "windfm_app": ["windfm_measured", "persistence", "climatology",
                    "climatology_median", "blend", "archive_wind_curve"],
+    "windfm_app_clip": ["windfm_measured", "persistence", "climatology",
+                        "climatology_median", "blend"],
     "windfm_weather": ["windfm_measured"],
 }
 CRPS_SKILL_REFS = {
     "windfm_app": ["windfm_measured", "climatology"],
+    "windfm_app_clip": ["windfm_measured", "climatology"],
     "windfm_weather": ["windfm_measured"],
 }
 MEASURED_METRICS = ("mae", "rmse", "r_squared", "crps", "coverage_90", "coverage_50",

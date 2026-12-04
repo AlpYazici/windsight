@@ -194,6 +194,8 @@ class TestAppBacktest:
             assert "windfm_measured" not in methods
             assert set(results[h]["skill"]["windfm_app"]) == {
                 "persistence", "climatology", "climatology_median", "blend", "archive_wind_curve"}
+            assert set(results[h]["skill"]["windfm_app_clip"]) == {
+                "persistence", "climatology", "climatology_median", "blend"}
 
 
 class TestMeasuredHistoryResults:
