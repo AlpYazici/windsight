@@ -83,7 +83,11 @@ class WindFMWrapper:
     # ------------------------------------------------------------------
     # Inference (batched sampling to avoid OOM)
     # ------------------------------------------------------------------
-    _SAMPLES_PER_BATCH = 10  # max samples per forward pass
+    # Max samples per forward pass. For a 168-hour forecast with ~250 hours of
+    # context on an M5 Pro (MPS), 50 samples took ~21 s in passes of 10 and
+    # ~14 s in one pass of 50 (~2.1 GB MPS driver memory); passes of 100 were
+    # no faster per sample and used ~4.2 GB.
+    _SAMPLES_PER_BATCH = 50
 
     def predict(
         self,
@@ -100,9 +104,11 @@ class WindFMWrapper:
         """Run probabilistic AR inference in small batches to control memory.
 
         WindFM's auto_regressive_inference repeats all tensors sample_count
-        times in GPU memory.  With sample_count=100 on MPS this easily
-        exceeds 100 GB.  We split into batches of _SAMPLES_PER_BATCH and
-        concatenate the results.
+        times in GPU memory, so samples are drawn in batches of at most
+        _SAMPLES_PER_BATCH and concatenated. A batch is also never larger
+        than pred_len: WindFMPredictor.generate slices the sample axis with
+        ``preds[:, -pred_len:, :]``, so one call returns at most pred_len
+        samples.
         """
         import gc
 
@@ -114,7 +120,7 @@ class WindFMWrapper:
             clip=self.clip,
         )
 
-        batch_size = self._SAMPLES_PER_BATCH
+        batch_size = min(self._SAMPLES_PER_BATCH, pred_len)
         all_dfs: list[pd.DataFrame] = []
         samples_done = 0
 
