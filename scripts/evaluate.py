@@ -214,6 +214,39 @@ def select_windows(
     return positions, n_grid
 
 
+def turbine_windows(
+    df: pd.DataFrame,
+    turbine_ids: list,
+    t0: pd.Timestamp,
+    lookback: int,
+    horizon: int,
+    stride: int,
+):
+    """Yield (turbine id, its rows sorted by time, origin offset in hours,
+    window positions, number of grid origins) for each turbine in order.
+
+    The turbines' origin grids are shifted by evenly spaced offsets within one
+    stride, so they cover different weather.
+    """
+    for turb_idx, turb_id in enumerate(turbine_ids):
+        turb_df = df[df["TurbID"] == turb_id].sort_values("time").reset_index(drop=True)
+        offset = round(turb_idx * stride / len(turbine_ids))
+        positions, n_grid = select_windows(turb_df, t0, lookback, horizon, stride, offset)
+        yield turb_id, turb_df, offset, positions, n_grid
+
+
+def baseline_points(context_power: np.ndarray, ref: dict | None, horizon: int) -> dict:
+    """Naive point forecasts for hours 1..horizon after the context: persistence,
+    plus climatology (mean and median) and blend when the turbine's reference
+    statistics *ref* (from reference_statistics) are given."""
+    points = {"persistence": persistence_forecast(context_power, horizon)}
+    if ref is not None:
+        points["climatology"] = climatology_forecast(ref["mean"], horizon)
+        points["climatology_median"] = climatology_forecast(ref["median"], horizon)
+        points["blend"] = blend_forecast(context_power[-1], ref["mean"], ref["rho"][:horizon])
+    return points
+
+
 # ---------------------------------------------------------------------------
 # Single-window prediction
 # ---------------------------------------------------------------------------
@@ -377,13 +410,9 @@ def evaluate_dataset(
     points_all: dict[str, list[np.ndarray]] = {}
     offsets, n_grid_total = {}, 0
 
-    for turb_idx, turb_id in enumerate(turbine_ids):
-        turb_df = df[df["TurbID"] == turb_id].sort_values("time").reset_index(drop=True)
-        # Stagger origins across turbines so they cover different weather
-        offsets[turb_id] = round(turb_idx * origin_stride / len(turbine_ids))
-        positions, n_grid = select_windows(
-            turb_df, t0, lookback, max_h, origin_stride, offsets[turb_id]
-        )
+    windows = turbine_windows(df, turbine_ids, t0, lookback, max_h, origin_stride)
+    for turb_idx, (turb_id, turb_df, offset, positions, n_grid) in enumerate(windows):
+        offsets[turb_id] = offset
         n_grid_total += n_grid
 
         print(
@@ -407,15 +436,12 @@ def evaluate_dataset(
             )
 
             context_power = ctx_df["power"].to_numpy(dtype=np.float64)
+            ref = None if ref_stats is None else ref_stats[turb_id]
             points = {
                 "windfm": np.median(y_samples, axis=1),
-                "persistence": persistence_forecast(context_power, max_h),
+                **baseline_points(context_power, ref, max_h),
             }
-            if ref_stats is not None:
-                ref = ref_stats[turb_id]
-                points["climatology"] = climatology_forecast(ref["mean"], max_h)
-                points["climatology_median"] = climatology_forecast(ref["median"], max_h)
-                points["blend"] = blend_forecast(context_power[-1], ref["mean"], ref["rho"])
+            if ref is not None:
                 # Probabilistic climatology: the reference-period distribution
                 crps_clim = climatology_crps(ref["values"], y_true)
                 clim_bands.append(np.percentile(ref["values"], [5, 95]))
