@@ -8,7 +8,10 @@ Raw numbers: [`outputs/evaluation/baselines_hot2020/`](../outputs/evaluation/bas
 ## Result
 
 - **Persistence:** WindFM beats it at every horizon. At 24 h WindFM's MAE is
-  **7.2% lower** (95% CI 0.2% to 13.5%). At 168 h it is 17% lower.
+  **7.2% lower** (95% CI 0.2% to 13.5%). At 168 h it is 17% lower. A second
+  sampling seed gives 7.4% at 24 h; pooled over both seeds it is 7.3%
+  (95% CI 0.7% to 13.3%). See
+  [Sampling noise and bootstrap block length](#sampling-noise-and-bootstrap-block-length).
 - **Climatology** (2019 mean): WindFM beats it on MAE from 24 to 72 h and ties
   at 168 h. On RMSE it beats climatology at 24 h, ties at 48 and 72 h and
   **loses at 168 h**.
@@ -23,13 +26,14 @@ Raw numbers: [`outputs/evaluation/baselines_hot2020/`](../outputs/evaluation/bas
 - **The app's own pipeline** (history built from weather, not measured): no
   significant MAE difference from WindFM on measured history (skill +0.02,
   95% CI −0.04 to +0.07 at 24 h), with a power curve fitted to this farm's
-  2019 SCADA and archive weather as history. Its bands hold only 71–73% of
-  the measured hours. See
+  2019 SCADA and archive weather as history. Its 24 h advantage over
+  persistence is not robust: pooled over two sampling seeds it is a tie.
+  Its bands hold only 71–73% of the measured hours. See
   [The app's own pipeline](#the-apps-own-pipeline-against-measured-output).
 
 So the defensible 24 h sentence is: *WindFM cut the mean absolute error by
-about 7% relative to persistence (95% CI 0–14%) but was no better than the
-standard persistence-to-climatology reference.*
+about 7% relative to persistence (95% CI 1–13% over two sampling seeds) but
+was no better than the standard persistence-to-climatology reference.*
 
 ## Setup
 
@@ -78,7 +82,9 @@ WindFM's error is 10% lower than the baseline's. RMSE skill compares RMSEs.
 
 The 95% intervals come from a block bootstrap with 2,000 resamples. Windows
 are grouped into 14-day blocks of origin time (25 blocks), so windows with
-overlapping weather stay together.
+overlapping weather stay together. The intervals cover the choice of windows
+only, not WindFM's sampling noise; a second seed and other block lengths are
+in [Sampling noise and bootstrap block length](#sampling-noise-and-bootstrap-block-length).
 
 **Verdict:** *beats* or *loses* means the whole interval lies above or below
 0. Anything else is a *tie*.
@@ -168,7 +174,8 @@ percentile of the turbine's 2019 hours.
   8,700 values, the 2019 distribution is barely affected, so this works
   against WindFM.
 - **Scope was reduced to fit about one hour of compute (51.8 min):**
-  - one year (2020) and one sampling seed;
+  - one year (2020) and one sampling seed (a second seed was run later, see
+    [Sampling noise and bootstrap block length](#sampling-noise-and-bootstrap-block-length));
   - 50 samples;
   - one forecast origin per turbine every 720 h.
   Kelmarsh, Penmanshiel and SDWPF were not run.
@@ -225,11 +232,14 @@ Raw numbers: [`outputs/evaluation/app_pipeline_hot2020/`](../outputs/evaluation/
   calibrated 30-sample band would hold about 84%.
 - **Against the naive baselines.** This is the app without weather of the
   forecast hours (clipping only, see Methods):
-  - It beats persistence at every horizon: MAE 9% lower at 24 h
-    (95% CI 0% to 16%) and 19% lower at 168 h.
+  - It beats persistence from 48 h on (19% lower MAE at 168 h). At 24 h its
+    MAE is 9% lower (95% CI 0% to 16%), but this does not survive a second
+    sampling seed: seed 1 gives 8.1%, a tie, and the two seeds pooled give
+    8.6% (95% CI −0.2% to 15.7%), also a tie.
   - It beats climatology on MAE at every horizon.
-  - Against the persistence-to-climatology blend it beats on MAE at 24 h,
-    but the interval touches 0 (+5% [0%, +11%]). From 48 h on it ties.
+  - Against the persistence-to-climatology blend it beats on MAE at 24 h
+    with this seed, but the interval touches 0 (+5% [0%, +11%]); with seed 1
+    and with both seeds pooled it is a tie. From 48 h on it ties.
   - **It loses to the blend on RMSE at every horizon**, with an RMSE 6% to 7%
     higher.
 - **Weather alone does far better.** Put the archive wind of the forecast
@@ -249,10 +259,11 @@ So the defensible sentence about the app is: *on Hill of Towie 2020, with a
 power curve fitted to the farm's 2019 SCADA, archive weather as history and
 no weather of the forecast hours, the app's weather-driven pipeline showed no
 significant MAE difference from WindFM on measured history (MAE 0.44 MW at
-24 h, 19% of rating; skill +0.02, 95% CI −0.04 to +0.07) and its MAE was 9%
-lower than persistence at 24 h (95% CI 0–16%, a marginal result). But its
-5–95% band held only 71–73% of measured hours, and it lost to the
-persistence-to-climatology reference on RMSE.*
+24 h, 19% of rating; skill +0.02, 95% CI −0.04 to +0.07). Its MAE was 19%
+lower than persistence at 168 h; at 24 h it was about 9% lower, but the 95%
+interval over two sampling seeds includes zero. Its 5–95% band held only
+71–73% of measured hours, and it lost to the persistence-to-climatology
+reference on RMSE.*
 
 ### Setup
 
@@ -443,9 +454,71 @@ so single turbines can do much worse.
   the 10-minute periods ending at :00 to :50. The wind correlation is highest
   with no shift (0.909; 0.908 with the archive one hour later), so nothing was
   shifted.
-- **Scope.** One year, one seed, one site and one grid cell. The run took
-  46.3 min on MPS. A first, identical run (49.7 min) gave bit-identical
-  per-window results.
+- **Scope.** One year, one site and one grid cell. The run took 46.3 min on
+  MPS. A first, identical run (49.7 min) gave bit-identical per-window
+  results. A second sampling seed is covered in the next section.
+
+## Sampling noise and bootstrap block length
+
+The 95% intervals above resample forecast windows only. They leave out the
+Monte-Carlo noise of WindFM's own sampling, because each run used one seed.
+Both evaluations were therefore re-run with sampling seed 1 on the same 216
+windows ([`seed_check/`](../outputs/evaluation/seed_check/)).
+[`scripts/skill_robustness.py`](../scripts/skill_robustness.py) recomputes
+every skill for each seed from the stored per-window error sums, then pools
+the two seeds (each window's error sums averaged over the seeds) and
+recomputes the 95% intervals with 14-, 28- and 42-day blocks of origins. It
+also checks that its per-seed 14-day intervals equal the stored ones (largest
+difference 0).
+
+**Result.**
+- **WindFM on measured history barely moves between seeds:** its MAE skills
+  change by at most 0.002 (MAE 0.445 and 0.444 MW at 24 h). Its 7% advantage
+  over persistence at 24 h holds with both seeds and with every block length.
+- **The app pipeline moves more:** its MAE skills change by up to 0.011
+  (MAE 0.436 and 0.441 MW at 24 h). That is enough to turn its marginal 24 h
+  wins over persistence and over the blend into ties.
+- **Block length** changes few verdicts. Longer blocks make the app's 24 h
+  result against persistence a win again ([+0.022, +0.145] with 28-day
+  blocks), and make WindFM's 24 h MAE against the blend a borderline win with
+  42-day blocks (lower bound +0.000). Neighbouring blocks share weather,
+  which none of these intervals models, so verdicts whose bounds sit near 0
+  should be read as ties.
+
+Skill = 1 − error(model) / error(reference). Seed columns: skill and 14-day
+verdict of each run. Pooled: both seeds; intervals for three block lengths.
+
+| Comparison | Metric | Horizon | Seed 0 | Seed 1 | Pooled | 14-day blocks | 28-day blocks | 42-day blocks |
+|---|---|---|---|---|---|---|---|---|
+| WindFM (measured history) vs persistence | MAE | 24 h | +0.072 beats | +0.074 beats | +0.073 | [+0.007, +0.133] beats | [+0.017, +0.119] beats | [+0.010, +0.129] beats |
+| WindFM (measured history) vs persistence | MAE | 168 h | +0.174 beats | +0.172 beats | +0.173 | [+0.113, +0.238] beats | [+0.110, +0.242] beats | [+0.108, +0.242] beats |
+| WindFM (measured history) vs climatology | MAE | 24 h | +0.227 beats | +0.229 beats | +0.228 | [+0.168, +0.294] beats | [+0.178, +0.297] beats | [+0.194, +0.262] beats |
+| WindFM (measured history) vs climatology | MAE | 168 h | +0.067 tie | +0.065 tie | +0.066 | [−0.006, +0.149] tie | [−0.002, +0.135] tie | [−0.016, +0.142] tie |
+| WindFM (measured history) vs blend | MAE | 24 h | +0.031 tie | +0.033 tie | +0.032 | [−0.014, +0.083] tie | [−0.004, +0.082] tie | [+0.000, +0.066] beats |
+| WindFM (measured history) vs blend | MAE | 168 h | +0.029 tie | +0.027 tie | +0.028 | [−0.042, +0.108] tie | [−0.041, +0.099] tie | [−0.056, +0.107] tie |
+| WindFM (measured history) vs blend | RMSE | 24 h | −0.079 loses | −0.078 loses | −0.079 | [−0.122, −0.033] loses | [−0.106, −0.039] loses | [−0.106, −0.047] loses |
+| WindFM (measured history) vs blend | RMSE | 168 h | −0.093 loses | −0.094 loses | −0.093 | [−0.138, −0.047] loses | [−0.137, −0.052] loses | [−0.143, −0.053] loses |
+| WindFM (measured history) vs climatological distribution | CRPS | 24 h | +0.159 beats | +0.161 beats | +0.160 | [+0.095, +0.220] beats | [+0.090, +0.230] beats | [+0.082, +0.231] beats |
+| WindFM (measured history) vs climatological distribution | CRPS | 168 h | +0.011 tie | +0.010 tie | +0.011 | [−0.042, +0.067] tie | [−0.051, +0.078] tie | [−0.056, +0.077] tie |
+| App, no forecast-hour weather vs persistence | MAE | 24 h | +0.091 beats | +0.081 tie | +0.086 | [−0.002, +0.157] tie | [+0.022, +0.145] beats | [+0.007, +0.148] beats |
+| App, no forecast-hour weather vs persistence | MAE | 168 h | +0.192 beats | +0.188 beats | +0.190 | [+0.119, +0.261] beats | [+0.120, +0.258] beats | [+0.113, +0.258] beats |
+| App, no forecast-hour weather vs climatology | MAE | 24 h | +0.243 beats | +0.234 beats | +0.239 | [+0.186, +0.305] beats | [+0.184, +0.312] beats | [+0.188, +0.285] beats |
+| App, no forecast-hour weather vs climatology | MAE | 168 h | +0.087 beats | +0.082 beats | +0.085 | [+0.009, +0.167] beats | [+0.023, +0.150] beats | [+0.012, +0.158] beats |
+| App, no forecast-hour weather vs blend | MAE | 24 h | +0.051 beats | +0.040 tie | +0.045 | [−0.003, +0.100] tie | [−0.001, +0.104] tie | [−0.015, +0.100] tie |
+| App, no forecast-hour weather vs blend | MAE | 168 h | +0.050 tie | +0.044 tie | +0.047 | [−0.028, +0.127] tie | [−0.017, +0.114] tie | [−0.029, +0.124] tie |
+| App, no forecast-hour weather vs blend | RMSE | 24 h | −0.056 loses | −0.068 loses | −0.062 | [−0.101, −0.023] loses | [−0.091, −0.028] loses | [−0.098, −0.030] loses |
+| App, no forecast-hour weather vs blend | RMSE | 168 h | −0.057 loses | −0.064 loses | −0.061 | [−0.104, −0.014] loses | [−0.091, −0.030] loses | [−0.090, −0.035] loses |
+| Weather history (raw) vs measured history | MAE | 24 h | +0.019 tie | +0.006 tie | +0.013 | [−0.039, +0.058] tie | [−0.038, +0.053] tie | [−0.032, +0.052] tie |
+| Weather history (raw) vs measured history | MAE | 168 h | +0.022 tie | +0.018 tie | +0.020 | [−0.006, +0.044] tie | [−0.004, +0.040] tie | [−0.006, +0.044] tie |
+
+The full set of comparisons and horizons is in
+[`skill_robustness.json`](../outputs/evaluation/seed_check/skill_robustness.json).
+The seed-1 runs used torch 2.15 and pandas 3.1.2 (seed 0 of the
+measured-history run used torch 2.13 and pandas 3.0.5) and took 93 and
+94 min, run in parallel. The seed-1 app file's own `windfm_measured` rows
+use the seed-0 measured run; the table above pairs seed 1 with seed 1. A
+seed-2 run was started as well and stopped after a few
+turbines to keep the wall time down; nothing from it is used.
 
 ## Reproduce
 
@@ -463,4 +536,17 @@ python scripts/evaluate.py --datasets hill_of_towie --n_samples 50 \
 # --measured_results); makes one Open-Meteo archive request, cached in
 # data/open_meteo/raw/.
 python scripts/evaluate_app.py --output_dir outputs/evaluation/app_pipeline_hot2020
+
+# Second sampling seed for both, and the seed / block-length summary
+python scripts/evaluate.py --datasets hill_of_towie --n_samples 50 \
+    --pred_horizons 24,48,72,168 --origin_stride 720 --seed 1 --device mps \
+    --output_dir outputs/evaluation/seed_check/measured_seed1
+python scripts/evaluate_app.py --seed 1 --device mps \
+    --output_dir outputs/evaluation/seed_check/app_seed1
+python scripts/skill_robustness.py \
+    --measured outputs/evaluation/baselines_hot2020/results_windfm.json \
+               outputs/evaluation/seed_check/measured_seed1/results_windfm.json \
+    --app outputs/evaluation/app_pipeline_hot2020/results_app_pipeline.json \
+          outputs/evaluation/seed_check/app_seed1/results_app_pipeline.json \
+    --output outputs/evaluation/seed_check/skill_robustness.json
 ```
