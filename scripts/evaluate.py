@@ -3,7 +3,17 @@
 Evaluation runner for the WindSight project.
 
 Evaluates a WindFM model (zero-shot or fine-tuned) across multiple datasets
-and prediction horizons, producing deterministic + probabilistic metrics.
+and prediction horizons, producing deterministic + probabilistic metrics, and
+scores the same windows with naive baselines (persistence, climatology and
+the persistence-to-climatology blend in src/evaluation/baselines.py).
+
+Protocol: for every turbine, forecast origins lie on a grid every
+--origin_stride hours, shifted per turbine so the turbines cover different
+weeks. A window is used only if all lookback + max(horizon) hours are present.
+WindFM forecasts max(horizon) hours once per window; shorter horizons score the
+first h hours of that forecast (sampling and decoding in WindFM are causal, so
+these hours have the same distribution as an h-hour run). Skill confidence intervals come from a block
+bootstrap over BOOTSTRAP_BLOCK_HOURS blocks of forecast origins.
 
 Usage examples:
     # Zero-shot evaluation on all datasets
@@ -19,6 +29,7 @@ Usage examples:
 import argparse
 import json
 import os
+import shlex
 import sys
 import time
 from pathlib import Path
@@ -38,27 +49,59 @@ if str(PROJECT_ROOT / "src") not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
 from model.windfm import WindFM, WindFMTokenizer, WindFMPredictor, calc_time_stamps  # noqa: E402
-from evaluation.metrics import compute_all_metrics  # noqa: E402
+from evaluation.metrics import (  # noqa: E402
+    block_bootstrap,
+    compute_all_metrics,
+    coverage,
+    crps,
+    mae,
+    pi_width,
+    r_squared,
+    rmse,
+    skill_score,
+)
+from evaluation.baselines import (  # noqa: E402
+    blend_forecast,
+    climatology_crps,
+    climatology_forecast,
+    persistence_forecast,
+    reference_statistics,
+)
 
 # ---------------------------------------------------------------------------
 # Dataset registry
 # ---------------------------------------------------------------------------
+# rated_mw: turbine rated power, used to express errors as % of capacity.
+# reference_path: data from a period that ends before every evaluated forecast
+#   origin; climatology and blend baselines are fitted on it. None = no
+#   reference, so only persistence is scored.
 DATASET_REGISTRY = {
     "sdwpf": {
         "path": PROJECT_ROOT / "data" / "sdwpf" / "processed" / "test.parquet",
         "name": "SDWPF",
+        "rated_mw": 1.5,
+        # Chronological split: train ends before 2021-09-01, test starts 2021-11-01
+        "reference_path": PROJECT_ROOT / "data" / "sdwpf" / "processed" / "train.parquet",
     },
     "kelmarsh": {
         "path": PROJECT_ROOT / "data" / "kelmarsh" / "processed" / "eval.parquet",
         "name": "Kelmarsh",
+        "rated_mw": 2.05,
+        "reference_path": None,
     },
     "penmanshiel": {
         "path": PROJECT_ROOT / "data" / "penmanshiel" / "processed" / "eval.parquet",
         "name": "Penmanshiel",
+        "rated_mw": 2.05,
+        "reference_path": None,
     },
     "hill_of_towie": {
         "path": PROJECT_ROOT / "data" / "hill_of_towie" / "processed" / "eval.parquet",
         "name": "Hill of Towie",
+        "rated_mw": 2.3,
+        # Year before the evaluation year, built with
+        # python -m src.data.hot_loader --zips <2019.zip> --out reference.parquet
+        "reference_path": PROJECT_ROOT / "data" / "hill_of_towie" / "processed" / "reference.parquet",
     },
 }
 
@@ -67,7 +110,8 @@ DATASET_ALIASES = {
     "sdwpf_test": "sdwpf",
 }
 
-WINDOWS_PER_TURBINE = 10  # evenly spaced evaluation windows per turbine
+BOOTSTRAP_BLOCK_HOURS = 336  # windows whose origins fall in the same 14 days are resampled together
+N_BOOTSTRAP = 2000
 
 
 # ---------------------------------------------------------------------------
@@ -126,74 +170,47 @@ def load_model_and_tokenizer(
 
 
 # ---------------------------------------------------------------------------
-# Contiguous segment detection
-# ---------------------------------------------------------------------------
-
-def find_contiguous_segments(
-    turbine_df: pd.DataFrame,
-    max_gap_hours: int = 2,
-) -> list[pd.DataFrame]:
-    """Split a single-turbine DataFrame into contiguous segments where
-    consecutive time steps are separated by at most *max_gap_hours* hours."""
-
-    turbine_df = turbine_df.sort_values("time").reset_index(drop=True)
-    time_diff = turbine_df["time"].diff()
-    gap_mask = time_diff > pd.Timedelta(hours=max_gap_hours)
-
-    # Identify segment boundaries
-    seg_ids = gap_mask.cumsum()
-    segments = []
-    for _, seg_df in turbine_df.groupby(seg_ids):
-        segments.append(seg_df.reset_index(drop=True))
-    return segments
-
-
-# ---------------------------------------------------------------------------
 # Window selection
 # ---------------------------------------------------------------------------
 
-def select_eval_windows(
-    segments: list[pd.DataFrame],
+def select_windows(
+    turbine_df: pd.DataFrame,
+    t0: pd.Timestamp,
     lookback: int,
-    pred_horizon: int,
-    n_windows: int = WINDOWS_PER_TURBINE,
-) -> list[tuple[pd.DataFrame, pd.DataFrame]]:
-    """From the list of contiguous segments, select up to *n_windows*
-    evenly spaced (context, ground_truth) window pairs.
+    horizon: int,
+    stride: int,
+    offset: int,
+) -> tuple[list[int], int]:
+    """Pick evaluation windows for one turbine on a fixed grid of origins.
 
-    Each window requires at least *lookback + pred_horizon* contiguous rows.
+    Forecast origins lie at t0 + lookback + offset + j * stride hours. A
+    window is kept only if every one of its lookback + horizon hours is
+    present in *turbine_df* (sorted by time, one row per hour), so the
+    context ends exactly one hour before the first forecast hour.
 
-    Returns a list of (context_df, gt_df) tuples.
+    Returns (row positions of the first context hour of each kept window,
+    number of grid origins tried).
     """
-
-    min_len = lookback + pred_horizon
-    # Collect all valid start positions across segments
-    candidates = []  # (segment_index, start_row)
-    for seg_idx, seg in enumerate(segments):
-        if len(seg) < min_len:
-            continue
-        n_possible = len(seg) - min_len + 1
-        for start in range(n_possible):
-            candidates.append((seg_idx, start))
-
-    if not candidates:
-        return []
-
-    # Evenly space the selections
-    if len(candidates) <= n_windows:
-        chosen = candidates
-    else:
-        indices = np.linspace(0, len(candidates) - 1, n_windows, dtype=int)
-        chosen = [candidates[i] for i in indices]
-
-    windows = []
-    for seg_idx, start in chosen:
-        seg = segments[seg_idx]
-        ctx = seg.iloc[start : start + lookback]
-        gt = seg.iloc[start + lookback : start + lookback + pred_horizon]
-        windows.append((ctx, gt))
-
-    return windows
+    hours = np.rint(
+        (turbine_df["time"] - t0) / pd.Timedelta(hours=1)
+    ).to_numpy().astype(np.int64)
+    length = lookback + horizon
+    positions = []
+    n_grid = 0
+    origin = lookback + offset
+    while origin + horizon - 1 <= hours[-1]:
+        n_grid += 1
+        start = origin - lookback
+        pos = int(np.searchsorted(hours, start))
+        # hours are unique and sorted, so matching both ends means no gaps
+        if (
+            pos + length <= len(hours)
+            and hours[pos] == start
+            and hours[pos + length - 1] == start + length - 1
+        ):
+            positions.append(pos)
+        origin += stride
+    return positions, n_grid
 
 
 # ---------------------------------------------------------------------------
@@ -229,22 +246,76 @@ def predict_window(
     feature_cols = predictor.feature_cols
     input_df = ctx_df[feature_cols].reset_index(drop=True)
 
-    pred_df = predictor.predict(
-        df=input_df,
-        x_timestamp=x_timestamp,
-        y_timestamp=y_timestamp,
-        pred_len=pred_horizon,
-        T=temperature,
-        top_k=0,
-        top_p=top_p,
-        sample_count=n_samples,
-        verbose=False,
-    )
+    # WindFMPredictor.generate slices the sample axis to pred_len, so one call
+    # returns at most pred_horizon samples; larger counts are drawn in chunks.
+    chunks = []
+    remaining = n_samples
+    while remaining > 0:
+        count = min(remaining, pred_horizon)
+        pred_df = predictor.predict(
+            df=input_df,
+            x_timestamp=x_timestamp,
+            y_timestamp=y_timestamp,
+            pred_len=pred_horizon,
+            T=temperature,
+            top_k=0,
+            top_p=top_p,
+            sample_count=count,
+            verbose=False,
+        )
+        chunks.append(pred_df.values)
+        remaining -= count
 
     y_true = gt_df["power"].values.astype(np.float64)
-    y_samples = pred_df.values.astype(np.float64)  # (pred_horizon, n_samples)
+    y_samples = np.concatenate(chunks, axis=1).astype(np.float64)  # (pred_horizon, n_samples)
 
     return y_true, y_samples
+
+
+# ---------------------------------------------------------------------------
+# Skill against a baseline
+# ---------------------------------------------------------------------------
+
+def summarize_skill(
+    model_sums: np.ndarray,
+    ref_sums: np.ndarray,
+    blocks: np.ndarray,
+    turbines: np.ndarray,
+    root: bool,
+    seed: int,
+) -> dict:
+    """Skill of WindFM against one baseline from per-window error sums.
+
+    root=False for sums of absolute errors (MAE skill) or CRPS, root=True for
+    sums of squared errors (RMSE skill). The verdict is "beats" / "loses"
+    when the 95% block-bootstrap interval lies entirely above / below zero,
+    otherwise "tie".
+    """
+    f = np.sqrt if root else (lambda x: x)
+
+    def stat(s):
+        return skill_score(f(s[0]), f(s[1]))
+
+    boot = block_bootstrap(
+        np.column_stack([model_sums, ref_sums]), blocks, stat, N_BOOTSTRAP, seed
+    )
+    lo, hi = np.percentile(boot, [2.5, 97.5])
+    per_turbine = np.array([
+        stat([model_sums[turbines == t].sum(), ref_sums[turbines == t].sum()])
+        for t in np.unique(turbines)
+    ])
+    return {
+        "skill": stat([model_sums.sum(), ref_sums.sum()]),
+        "ci95": [float(lo), float(hi)],
+        "verdict": "beats" if lo > 0 else ("loses" if hi < 0 else "tie"),
+        "per_turbine": {
+            "min": float(per_turbine.min()),
+            "median": float(np.median(per_turbine)),
+            "max": float(per_turbine.max()),
+            "n_positive": int((per_turbine > 0).sum()),
+            "n_turbines": int(len(per_turbine)),
+        },
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -260,15 +331,19 @@ def evaluate_dataset(
     lookback: int,
     temperature: float,
     top_p: float,
-) -> dict:
-    """Evaluate a single dataset across all prediction horizons.
+    origin_stride: int,
+    seed: int,
+) -> tuple[dict, list[dict], dict]:
+    """Evaluate WindFM and the baselines on the same windows of one dataset.
 
-    Returns a dict: { horizon_hours: { metric_name: value, ... }, ... }
+    Returns (results by horizon, one record per window, protocol details).
     """
 
     info = DATASET_REGISTRY[dataset_key]
     parquet_path = info["path"]
     dataset_name = info["name"]
+    rated_mw = info["rated_mw"]
+    max_h = max(pred_horizons)
 
     print(f"\n{'='*60}")
     print(f"  Dataset: {dataset_name}  ({parquet_path.name})")
@@ -276,6 +351,7 @@ def evaluate_dataset(
 
     df = pd.read_parquet(parquet_path)
     df["time"] = pd.to_datetime(df["time"])
+    t0 = df["time"].min()
 
     turbine_ids = sorted(df["TurbID"].unique())
     if n_turbines > 0:
@@ -283,71 +359,183 @@ def evaluate_dataset(
         indices = np.linspace(0, len(turbine_ids) - 1, min(n_turbines, len(turbine_ids)), dtype=int)
         turbine_ids = [turbine_ids[i] for i in indices]
 
-    print(f"  Evaluating {len(turbine_ids)} turbine(s)")
+    # Climatology and blend are fitted on the reference period only
+    ref_stats, ref_period = None, None
+    if info["reference_path"] is None:
+        print("  No reference period: climatology and blend baselines skipped")
+    else:
+        ref_df = pd.read_parquet(info["reference_path"])
+        ref_df["time"] = pd.to_datetime(ref_df["time"])
+        ref_stats = reference_statistics(ref_df, max_h)
+        ref_period = (ref_df["time"].min(), ref_df["time"].max())
+        print(f"  Reference period: {ref_period[0]} .. {ref_period[1]}")
 
-    results_by_horizon = {}
+    print(f"  Evaluating {len(turbine_ids)} turbine(s), origins every {origin_stride}h")
 
-    for horizon_hours in pred_horizons:
-        pred_horizon = horizon_hours  # data is hourly, so hours == rows
-        lookback_rows = lookback
+    records, y_true_all, samples_all, clim_bands = [], [], [], []
+    points_all: dict[str, list[np.ndarray]] = {}
+    offsets, n_grid_total = {}, 0
 
-        print(f"\n  --- Horizon: {horizon_hours}h ---")
+    for turb_idx, turb_id in enumerate(turbine_ids):
+        turb_df = df[df["TurbID"] == turb_id].sort_values("time").reset_index(drop=True)
+        # Stagger origins across turbines so they cover different weather
+        offsets[turb_id] = round(turb_idx * origin_stride / len(turbine_ids))
+        positions, n_grid = select_windows(
+            turb_df, t0, lookback, max_h, origin_stride, offsets[turb_id]
+        )
+        n_grid_total += n_grid
 
-        all_y_true = []
-        all_y_samples = []
-        n_windows_total = 0
+        print(
+            f"    Turbine {turb_id} [{turb_idx+1}/{len(turbine_ids)}]: "
+            f"{len(positions)}/{n_grid} window(s) ...",
+            end="",
+            flush=True,
+        )
 
-        for turb_idx, turb_id in enumerate(turbine_ids):
-            turb_df = df[df["TurbID"] == turb_id].copy()
-            segments = find_contiguous_segments(turb_df, max_gap_hours=2)
-            windows = select_eval_windows(segments, lookback_rows, pred_horizon)
+        for pos in positions:
+            ctx_df = turb_df.iloc[pos : pos + lookback]
+            gt_df = turb_df.iloc[pos + lookback : pos + lookback + max_h]
+            origin = gt_df["time"].iloc[0]
+            if ref_period is not None and origin <= ref_period[1]:
+                raise ValueError(
+                    f"Reference data reaches {ref_period[1]}, not before forecast origin {origin}"
+                )
 
-            if not windows:
-                print(f"    Turbine {turb_id}: no valid windows (skipped)")
-                continue
-
-            print(
-                f"    Turbine {turb_id} [{turb_idx+1}/{len(turbine_ids)}]: "
-                f"{len(windows)} window(s) ...",
-                end="",
-                flush=True,
+            y_true, y_samples = predict_window(
+                predictor, ctx_df, gt_df, max_h, n_samples, temperature, top_p,
             )
 
-            for ctx_df, gt_df in windows:
-                try:
-                    y_true, y_samples = predict_window(
-                        predictor, ctx_df, gt_df,
-                        pred_horizon, n_samples, temperature, top_p,
-                    )
-                    all_y_true.append(y_true)
-                    all_y_samples.append(y_samples)
-                    n_windows_total += 1
-                except Exception as e:
-                    print(f" [error: {e}]", end="")
-                    continue
+            context_power = ctx_df["power"].to_numpy(dtype=np.float64)
+            points = {
+                "windfm": np.median(y_samples, axis=1),
+                "persistence": persistence_forecast(context_power, max_h),
+            }
+            if ref_stats is not None:
+                ref = ref_stats[turb_id]
+                points["climatology"] = climatology_forecast(ref["mean"], max_h)
+                points["climatology_median"] = climatology_forecast(ref["median"], max_h)
+                points["blend"] = blend_forecast(context_power[-1], ref["mean"], ref["rho"])
+                # Probabilistic climatology: the reference-period distribution
+                crps_clim = climatology_crps(ref["values"], y_true)
+                clim_bands.append(np.percentile(ref["values"], [5, 95]))
 
-            print(" done")
+            record = {
+                "turbine": turb_id,
+                "origin": origin.isoformat(),
+                "block": int((origin - t0) // pd.Timedelta(hours=BOOTSTRAP_BLOCK_HOURS)),
+            }
+            for h in pred_horizons:
+                err = {m: y_true[:h] - p[:h] for m, p in points.items()}
+                record[str(h)] = {
+                    "abs_err_sum": {m: float(np.abs(e).sum()) for m, e in err.items()},
+                    "sq_err_sum": {m: float((e ** 2).sum()) for m, e in err.items()},
+                    "crps_sum": {"windfm": crps(y_true[:h], y_samples[:h]) * h},
+                }
+                if ref_stats is not None:
+                    record[str(h)]["crps_sum"]["climatology"] = float(crps_clim[:h].sum())
+            records.append(record)
+            y_true_all.append(y_true)
+            samples_all.append(y_samples)
+            for m, p in points.items():
+                points_all.setdefault(m, []).append(p)
 
-        if n_windows_total == 0:
-            print(f"  No valid windows for horizon {horizon_hours}h -- skipping")
-            results_by_horizon[str(horizon_hours)] = {"error": "no valid windows"}
-            continue
+        print(" done")
 
-        # Stack across all turbines and windows
-        combined_y_true = np.concatenate(all_y_true, axis=0)
-        combined_y_samples = np.concatenate(all_y_samples, axis=0)
+    if not records:
+        print(f"  No valid windows for {dataset_name} -- skipping")
+        return {str(h): {"error": "no valid windows"} for h in pred_horizons}, [], {}
 
-        metrics = compute_all_metrics(combined_y_true, combined_y_samples)
-        metrics["n_windows"] = n_windows_total
-        metrics["n_timesteps"] = int(combined_y_true.shape[0])
+    baselines = [m for m in points_all if m != "windfm"]
+    blocks = np.array([r["block"] for r in records])
+    turbines = np.array([r["turbine"] for r in records])
 
-        results_by_horizon[str(horizon_hours)] = metrics
+    results_by_horizon = {}
+    for h in pred_horizons:
+        yt = np.concatenate([y[:h] for y in y_true_all])
+        ys = np.concatenate([s[:h] for s in samples_all])
 
-        print(f"  Results ({horizon_hours}h): MAE={metrics['mae']:.4f}  "
+        # WindFM: point forecast = median of samples (as in compute_all_metrics)
+        metrics = compute_all_metrics(yt, ys)
+        metrics["rmse_sample_mean"] = rmse(yt, ys.mean(axis=1))
+        metrics["mae_pct_rated"] = 100.0 * metrics["mae"] / rated_mw
+        metrics["rmse_pct_rated"] = 100.0 * metrics["rmse"] / rated_mw
+        metrics["n_windows"] = len(records)
+        metrics["n_timesteps"] = int(yt.shape[0])
+        metrics["n_turbines"] = int(len(np.unique(turbines)))
+        metrics["n_samples"] = int(ys.shape[1])
+
+        metrics["baselines"] = {}
+        for m in baselines:
+            yp = np.concatenate([p[:h] for p in points_all[m]])
+            metrics["baselines"][m] = {
+                "mae": mae(yt, yp),
+                "rmse": rmse(yt, yp),
+                "r_squared": r_squared(yt, yp),
+                "mae_pct_rated": 100.0 * mae(yt, yp) / rated_mw,
+                "rmse_pct_rated": 100.0 * rmse(yt, yp) / rated_mw,
+            }
+
+        def sums(kind: str, method: str) -> np.ndarray:
+            return np.array([r[str(h)][kind][method] for r in records])
+
+        metrics["skill"] = {
+            m: {
+                "mae": summarize_skill(
+                    sums("abs_err_sum", "windfm"), sums("abs_err_sum", m),
+                    blocks, turbines, root=False, seed=seed,
+                ),
+                "rmse": summarize_skill(
+                    sums("sq_err_sum", "windfm"), sums("sq_err_sum", m),
+                    blocks, turbines, root=True, seed=seed,
+                ),
+            }
+            for m in baselines
+        }
+
+        if ref_stats is not None:
+            lo = np.concatenate([np.full(h, b[0]) for b in clim_bands])
+            hi = np.concatenate([np.full(h, b[1]) for b in clim_bands])
+            metrics["baselines"]["climatology"].update({
+                "crps": float(sums("crps_sum", "climatology").sum() / yt.shape[0]),
+                "coverage_90": coverage(yt, lo, hi),
+                "pi_width_90": pi_width(lo, hi),
+            })
+            metrics["skill"]["climatology"]["crps"] = summarize_skill(
+                sums("crps_sum", "windfm"), sums("crps_sum", "climatology"),
+                blocks, turbines, root=False, seed=seed,
+            )
+        results_by_horizon[str(h)] = metrics
+
+        print(f"  Results ({h}h): MAE={metrics['mae']:.4f}  "
               f"RMSE={metrics['rmse']:.4f}  R²={metrics['r_squared']:.4f}  "
               f"CRPS={metrics['crps']:.4f}  Cov90={metrics['coverage_90']:.2%}")
 
-    return results_by_horizon
+    protocol = {
+        "t0": t0.isoformat(),
+        "rated_mw": rated_mw,
+        "origin_stride_hours": origin_stride,
+        "turbine_offsets_hours": offsets,
+        "n_grid_origins": n_grid_total,
+        "n_windows": len(records),
+        "windfm_point_forecast": "median of samples",
+        "bootstrap": {
+            "block_hours": BOOTSTRAP_BLOCK_HOURS,
+            "n_blocks": int(len(np.unique(blocks))),
+            "n_boot": N_BOOTSTRAP,
+            "interval": "2.5-97.5 percentile",
+        },
+        "reference": None if ref_stats is None else {
+            "path": str(info["reference_path"].relative_to(PROJECT_ROOT)),
+            "period": [ref_period[0].isoformat(), ref_period[1].isoformat()],
+            "climatology_mean_mw": {t: ref_stats[t]["mean"] for t in turbine_ids},
+            "climatology_median_mw": {t: ref_stats[t]["median"] for t in turbine_ids},
+            "rho_mean_over_turbines": {
+                str(k): float(np.mean([ref_stats[t]["rho"][k - 1] for t in turbine_ids]))
+                for k in sorted({1, *pred_horizons})
+            },
+        },
+    }
+    return results_by_horizon, records, protocol
 
 
 # ---------------------------------------------------------------------------
@@ -382,6 +570,20 @@ def print_summary_table(all_results: dict) -> None:
                 f"{metrics['coverage_50']:>7.2%} "
                 f"{metrics['n_windows']:>8d}"
             )
+
+    print(f"\n  MAE (MW) per method; WindFM MAE skill vs baseline [95% CI] verdict")
+    print("-" * 100)
+    for dataset_key, horizons in all_results.items():
+        dataset_name = DATASET_REGISTRY.get(dataset_key, {}).get("name", dataset_key)
+        for horizon, metrics in horizons.items():
+            if "error" in metrics:
+                continue
+            line = f"{dataset_name:<18} {horizon:>7}h  WindFM {metrics['mae']:.4f}"
+            for m, b in metrics["baselines"].items():
+                s = metrics["skill"][m]["mae"]
+                line += (f" | {m} {b['mae']:.4f} skill {s['skill']:+.3f} "
+                         f"[{s['ci95'][0]:+.3f},{s['ci95'][1]:+.3f}] {s['verdict']}")
+            print(line)
 
     print(f"{'='*100}\n")
 
@@ -463,6 +665,18 @@ def parse_args() -> argparse.Namespace:
         default=1.0,
         help="Nucleus sampling (top-p) threshold.",
     )
+    parser.add_argument(
+        "--origin_stride",
+        type=int,
+        default=720,
+        help="Hours between forecast origins of one turbine (staggered across turbines).",
+    )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=0,
+        help="Seed for WindFM sampling and the bootstrap.",
+    )
     return parser.parse_args()
 
 
@@ -513,7 +727,12 @@ def main():
     print(f"  Device      : {args.device}")
     print(f"  Temperature : {args.temperature}")
     print(f"  Top-p       : {args.top_p}")
+    print(f"  Origin step : {args.origin_stride}h")
+    print(f"  Seed        : {args.seed}")
     print(f"  Output dir  : {output_dir}")
+
+    torch.manual_seed(args.seed)
+    np.random.seed(args.seed)
 
     # ------------------------------------------------------------------
     # Load model
@@ -537,11 +756,11 @@ def main():
     # ------------------------------------------------------------------
     # Run evaluation
     # ------------------------------------------------------------------
-    all_results = {}
+    all_results, all_windows, all_protocols = {}, {}, {}
     wall_start = time.time()
 
     for ds_key in datasets:
-        ds_results = evaluate_dataset(
+        ds_results, ds_windows, ds_protocol = evaluate_dataset(
             dataset_key=ds_key,
             predictor=predictor,
             pred_horizons=pred_horizons,
@@ -550,8 +769,12 @@ def main():
             lookback=args.lookback,
             temperature=args.temperature,
             top_p=args.top_p,
+            origin_stride=args.origin_stride,
+            seed=args.seed,
         )
         all_results[ds_key] = ds_results
+        all_windows[ds_key] = ds_windows
+        all_protocols[ds_key] = ds_protocol
 
     wall_elapsed = time.time() - wall_start
 
@@ -563,6 +786,7 @@ def main():
     results_file = output_dir / f"results_{model_name}.json"
 
     output_payload = {
+        "command": shlex.join(["python", "scripts/evaluate.py", *sys.argv[1:]]),
         "model_path": str(model_path),
         "tokenizer_path": str(tokenizer_path),
         "pred_horizons": pred_horizons,
@@ -571,8 +795,12 @@ def main():
         "temperature": args.temperature,
         "top_p": args.top_p,
         "device": args.device,
+        "origin_stride": args.origin_stride,
+        "seed": args.seed,
         "wall_time_seconds": round(wall_elapsed, 2),
         "results": all_results,
+        "protocol": all_protocols,
+        "windows": all_windows,
     }
 
     with open(results_file, "w") as f:
