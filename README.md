@@ -211,6 +211,7 @@ windsight/
 │   ├── training/             # Fine-tuning scripts (optional)
 │   └── evaluation/metrics.py # MAE, RMSE, CRPS, calibration
 ├── scripts/evaluate.py       # Cross-geography evaluation
+├── scripts/evaluate_app.py   # Backtest of the app's weather-driven pipeline against measured output
 ├── scripts/fit_power_curve.py  # Empirical SWT-2.3-VS-82 curve from Hill of Towie SCADA
 ├── scripts/time_app_forecast.py  # App forecast time and band repeatability vs sample count
 ├── data/turbine_specs.json   # 13 turbine specs, curve type and source per turbine
