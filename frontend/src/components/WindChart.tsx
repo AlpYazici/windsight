@@ -74,7 +74,7 @@ export default function WindChart({ data }: WindChartProps) {
             orientation="right"
             tick={{ fontSize: 11, fill: "#999" }}
             label={{
-              value: "P95-P5 spread (kW)",
+              value: "5th-95th percentile spread (kW)",
               angle: 90,
               position: "insideRight",
               style: { fontSize: 11, fill: "#999" },
@@ -94,8 +94,8 @@ export default function WindChart({ data }: WindChartProps) {
             }}
             formatter={(value, name) => {
               const v = Number(value);
-              if (name === "spread") return [`${v.toFixed(0)} kW`, "P95-P5 Spread"];
-              return [`${v.toFixed(0)} kW`, "P50 Power"];
+              if (name === "5th-95th percentile spread") return [`${v.toFixed(0)} kW`, "5th-95th percentile spread"];
+              return [`${v.toFixed(0)} kW`, "Median power"];
             }}
             contentStyle={{
               borderRadius: 10,
@@ -117,7 +117,7 @@ export default function WindChart({ data }: WindChartProps) {
             stroke="#2563eb"
             strokeWidth={2}
             dot={false}
-            name="P50 Power"
+            name="Median power"
           />
           <Line
             yAxisId="spread"
@@ -127,7 +127,7 @@ export default function WindChart({ data }: WindChartProps) {
             strokeWidth={1.5}
             strokeDasharray="4 3"
             dot={false}
-            name="P95-P5 Spread"
+            name="5th-95th percentile spread"
           />
         </LineChart>
       </ResponsiveContainer>

@@ -40,7 +40,7 @@ export default function ForecastChart({ data, ratedPower }: ForecastChartProps) 
   return (
     <div className="bg-white rounded-xl border border-zinc-100 p-5 shadow-sm">
       <h3 className="text-sm font-semibold text-zinc-700 mb-4">
-        7-Day Power Forecast
+        7-Day Power Forecast: median and 5th-95th percentile of sampled WindFM forecasts
       </h3>
       <ResponsiveContainer width="100%" height={360}>
         <AreaChart data={chartData} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
@@ -110,7 +110,7 @@ export default function ForecastChart({ data, ratedPower }: ForecastChartProps) 
             dataKey="p95"
             stroke="none"
             fill="url(#gradP5P95)"
-            name="p95"
+            name="95th percentile"
             legendType="none"
           />
           <Area
@@ -118,7 +118,7 @@ export default function ForecastChart({ data, ratedPower }: ForecastChartProps) 
             dataKey="p5"
             stroke="none"
             fill="#fff"
-            name="p5"
+            name="5th percentile"
             legendType="none"
           />
           {/* P25-P75 band */}
@@ -127,14 +127,14 @@ export default function ForecastChart({ data, ratedPower }: ForecastChartProps) 
             dataKey="p75"
             stroke="none"
             fill="url(#gradP25P75)"
-            name="P25-P75"
+            name="25th-75th percentile"
           />
           <Area
             type="monotone"
             dataKey="p25"
             stroke="none"
             fill="#fff"
-            name="p25"
+            name="25th percentile"
             legendType="none"
           />
           {/* P50 line */}
@@ -144,7 +144,7 @@ export default function ForecastChart({ data, ratedPower }: ForecastChartProps) 
             stroke="#2563eb"
             strokeWidth={2}
             fill="none"
-            name="P50 (median)"
+            name="Median of samples"
             dot={false}
           />
         </AreaChart>
