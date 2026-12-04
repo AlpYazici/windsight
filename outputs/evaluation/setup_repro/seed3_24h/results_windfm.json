@@ -1,0 +1,31 @@
+{
+  "model_path": "/Users/main/Dev/windsight/models/windfm",
+  "tokenizer_path": "/Users/main/Dev/windsight/models/windfm-tokenizer",
+  "pred_horizons": [
+    24
+  ],
+  "n_samples": 50,
+  "lookback": 240,
+  "temperature": 1.0,
+  "top_p": 1.0,
+  "device": "mps",
+  "wall_time_seconds": 89.62,
+  "results": {
+    "hill_of_towie": {
+      "24": {
+        "mae": 0.3310097232006526,
+        "rmse": 0.46448228696947963,
+        "r_squared": 0.5694230830919169,
+        "mape": 907.5126912599953,
+        "crps": 0.23779238081736676,
+        "aql": 0.24171279459825773,
+        "coverage_90": 0.88,
+        "coverage_50": 0.51,
+        "pi_width_90": 1.4417507974465065,
+        "pi_width_50": 0.6770709728511671,
+        "n_windows": 50,
+        "n_timesteps": 1200
+      }
+    }
+  }
+}
