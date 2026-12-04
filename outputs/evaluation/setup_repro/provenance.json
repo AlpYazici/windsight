@@ -1,0 +1,294 @@
+{
+  "purpose": "Setup-stage reproduction of the published Hill of Towie WindFM numbers (outputs/evaluation/results_windfm.json) with the unmodified scripts/evaluate.py.",
+  "data": {
+    "source": "Hill of Towie wind farm open dataset, Zenodo record 22662930 (v2.1.0, CC-BY-4.0); 2020.zip md5 51b9cd3a98469373302722d1ab8094b7, identical to v1.0.0 (record 14870023)",
+    "year": 2020,
+    "turbines": "T01-T21 (21 x Siemens SWT-2.3-VS-82)",
+    "processing": "src/data/hot_loader.py load_zip -> clean -> resample_hourly (unchanged code); 183650 hourly rows, 2020-01-01 00:00 to 2021-01-01 00:00 UTC",
+    "turbines_evaluated": [
+      "T01",
+      "T06",
+      "T11",
+      "T16",
+      "T21"
+    ],
+    "turbine_selection": "--n_turbines 5 -> np.linspace(0, 20, 5) over sorted IDs; 10 evenly spaced windows per turbine (WINDOWS_PER_TURBINE)"
+  },
+  "weights": {
+    "model": "NeoQuasar/WindFM rev 2094de48d288f1cb761f5fea50d64f2dbf4af22e",
+    "tokenizer": "NeoQuasar/WindFM-Tokenizer rev 8f610d340e9063493926dd4402667faafb9e857b"
+  },
+  "environment": {
+    "note": "Ran in an existing Python environment (versions here), not a fresh install of requirements.txt, with a second environment's site-packages appended only for einops/safetensors/huggingface_hub. pyarrow absent, so pd.read_parquet was redirected to a pickle of the loader output. torch.manual_seed and np.random.seed set before evaluate.main(); evaluate.py itself has no seed option.",
+    "python": "3.12.13",
+    "torch": "2.13.0",
+    "pandas": "3.0.5",
+    "numpy": "2.5.1",
+    "einops": "0.8.2",
+    "safetensors": "0.8.0",
+    "huggingface_hub": "1.33.0",
+    "device": "mps (Apple M5 Pro)",
+    "wrapper_source_run_eval_py": "\"\"\"Drive the repo's unmodified scripts/evaluate.py in an existing environment.\n\nEnvironment: Existing python (torch, pandas, numpy) with the\nsecond environment's site-packages appended *after* it, only to supply einops,\nsafetensors and huggingface_hub. Nothing is installed.\n\npyarrow is missing, so pd.read_parquet is redirected to a pickle produced by\nthe repo's own hot_loader functions (load_zip -> clean -> resample_hourly).\n\nUsage: python -I run_eval.py <hourly.pkl> <seed> <evaluate.py args...>\n\"\"\"\nimport os, runpy, sys, platform\n\nCOMFY_SP = \"<extra site-packages>\"\nREPO = \"<repo root>\"\nsys.path.append(COMFY_SP)\n\npkl, seed, eval_args = sys.argv[1], int(sys.argv[2]), sys.argv[3:]\n\nimport numpy as np\nimport pandas as pd\nimport torch\n\n_orig_read_parquet = pd.read_parquet\ndef _read_parquet(path, *a, **k):\n    if str(path).endswith(\"hill_of_towie/processed/eval.parquet\"):\n        return pd.read_pickle(pkl)\n    return _orig_read_parquet(path, *a, **k)\npd.read_parquet = _read_parquet\n\ntorch.manual_seed(seed)\nnp.random.seed(seed)\n\nimport einops, safetensors, huggingface_hub\nprint(f\"ENV python {platform.python_version()} torch {torch.__version__} \"\n      f\"pandas {pd.__version__} numpy {np.__version__} einops {einops.__version__} \"\n      f\"safetensors {safetensors.__version__} huggingface_hub {huggingface_hub.__version__} \"\n      f\"mps_available {torch.backends.mps.is_available()} seed {seed}\", flush=True)\n\nos.chdir(REPO)\nsys.argv = [f\"{REPO}/scripts/evaluate.py\"] + eval_args\nrunpy.run_path(f\"{REPO}/scripts/evaluate.py\", run_name=\"__main__\")\n"
+  },
+  "commands": {
+    "seed0_all_horizons": "cd <scratch> && python -I run_eval.py <scratch>/hot_2020_hourly.pkl 0 --datasets hill_of_towie --n_turbines 5 --n_samples 50 --pred_horizons 24,48,72,168 --device mps --output_dir outputs/evaluation/setup_repro/seed0",
+    "seed1_24h": "cd <scratch> && python -I run_eval.py <scratch>/hot_2020_hourly.pkl 1 --datasets hill_of_towie --n_turbines 5 --n_samples 50 --pred_horizons 24 --device mps --output_dir outputs/evaluation/setup_repro/seed1_24h",
+    "seed2_24h": "cd <scratch> && python -I run_eval.py <scratch>/hot_2020_hourly.pkl 2 --datasets hill_of_towie --n_turbines 5 --n_samples 50 --pred_horizons 24 --device mps --output_dir outputs/evaluation/setup_repro/seed2_24h",
+    "seed3_24h": "cd <scratch> && python -I run_eval.py <scratch>/hot_2020_hourly.pkl 3 --datasets hill_of_towie --n_turbines 5 --n_samples 50 --pred_horizons 24 --device mps --output_dir outputs/evaluation/setup_repro/seed3_24h",
+    "seed4_24h": "cd <scratch> && python -I run_eval.py <scratch>/hot_2020_hourly.pkl 4 --datasets hill_of_towie --n_turbines 5 --n_samples 50 --pred_horizons 24 --device mps --output_dir outputs/evaluation/setup_repro/seed4_24h",
+    "timing": "cd <scratch> && python -I time_window.py <scratch>/hot_2020_hourly.pkl {mps|cpu} 50 {24|168} {3|2}"
+  },
+  "equivalent_command_in_project_env": "python -m src.data.hot_loader && python scripts/evaluate.py --datasets hill_of_towie --n_turbines 5 --n_samples 50 --pred_horizons 24,48,72,168 --device mps --output_dir outputs/evaluation/setup_repro/seed0  (no seed control without a code change)",
+  "caveat_effective_samples": "WindFM/model/windfm.py WindFMPredictor.generate slices preds[:, -pred_len:, :] on a (batch, sample, time, feature) array, i.e. the sample axis. Effective samples = min(n_samples, pred_len): 24 at 24h, 48 at 48h, 50 at 72h/168h. Applies to the published run too.",
+  "comparison_vs_published": {
+    "24": {
+      "mae": {
+        "published": 0.3229,
+        "reproduced_seed0": 0.3365
+      },
+      "rmse": {
+        "published": 0.4596,
+        "reproduced_seed0": 0.471
+      },
+      "r_squared": {
+        "published": 0.5784,
+        "reproduced_seed0": 0.5573
+      },
+      "crps": {
+        "published": 0.231,
+        "reproduced_seed0": 0.2402
+      },
+      "coverage_90": {
+        "published": 0.8958,
+        "reproduced_seed0": 0.8642
+      },
+      "coverage_50": {
+        "published": 0.5367,
+        "reproduced_seed0": 0.4917
+      },
+      "pi_width_90": {
+        "published": 1.4412,
+        "reproduced_seed0": 1.4372
+      },
+      "n_windows": {
+        "published": 50,
+        "reproduced_seed0": 50
+      }
+    },
+    "48": {
+      "mae": {
+        "published": 0.3872,
+        "reproduced_seed0": 0.3965
+      },
+      "rmse": {
+        "published": 0.5352,
+        "reproduced_seed0": 0.5547
+      },
+      "r_squared": {
+        "published": 0.3817,
+        "reproduced_seed0": 0.3359
+      },
+      "crps": {
+        "published": 0.2746,
+        "reproduced_seed0": 0.2795
+      },
+      "coverage_90": {
+        "published": 0.8971,
+        "reproduced_seed0": 0.9025
+      },
+      "coverage_50": {
+        "published": 0.5142,
+        "reproduced_seed0": 0.5196
+      },
+      "pi_width_90": {
+        "published": 1.6519,
+        "reproduced_seed0": 1.6572
+      },
+      "n_windows": {
+        "published": 50,
+        "reproduced_seed0": 50
+      }
+    },
+    "72": {
+      "mae": {
+        "published": 0.4288,
+        "reproduced_seed0": 0.437
+      },
+      "rmse": {
+        "published": 0.6016,
+        "reproduced_seed0": 0.6092
+      },
+      "r_squared": {
+        "published": 0.3078,
+        "reproduced_seed0": 0.2902
+      },
+      "crps": {
+        "published": 0.3033,
+        "reproduced_seed0": 0.3059
+      },
+      "coverage_90": {
+        "published": 0.8908,
+        "reproduced_seed0": 0.8919
+      },
+      "coverage_50": {
+        "published": 0.5547,
+        "reproduced_seed0": 0.5456
+      },
+      "pi_width_90": {
+        "published": 1.7394,
+        "reproduced_seed0": 1.7311
+      },
+      "n_windows": {
+        "published": 50,
+        "reproduced_seed0": 50
+      }
+    },
+    "168": {
+      "mae": {
+        "published": 0.5056,
+        "reproduced_seed0": 0.503
+      },
+      "rmse": {
+        "published": 0.6835,
+        "reproduced_seed0": 0.6839
+      },
+      "r_squared": {
+        "published": 0.1996,
+        "reproduced_seed0": 0.1986
+      },
+      "crps": {
+        "published": 0.3452,
+        "reproduced_seed0": 0.3457
+      },
+      "coverage_90": {
+        "published": 0.8735,
+        "reproduced_seed0": 0.8685
+      },
+      "coverage_50": {
+        "published": 0.4743,
+        "reproduced_seed0": 0.4738
+      },
+      "pi_width_90": {
+        "published": 1.8012,
+        "reproduced_seed0": 1.817
+      },
+      "n_windows": {
+        "published": 50,
+        "reproduced_seed0": 50
+      }
+    }
+  },
+  "seed_spread_24h_same_50_windows": {
+    "mae": {
+      "per_seed": {
+        "0": 0.3365,
+        "1": 0.3209,
+        "2": 0.3358,
+        "3": 0.331,
+        "4": 0.3187
+      },
+      "mean": 0.3286,
+      "min": 0.3187,
+      "max": 0.3365,
+      "published": 0.3229
+    },
+    "rmse": {
+      "per_seed": {
+        "0": 0.471,
+        "1": 0.4476,
+        "2": 0.4685,
+        "3": 0.4645,
+        "4": 0.4555
+      },
+      "mean": 0.4614,
+      "min": 0.4476,
+      "max": 0.471,
+      "published": 0.4596
+    },
+    "r_squared": {
+      "per_seed": {
+        "0": 0.5573,
+        "1": 0.6001,
+        "2": 0.5619,
+        "3": 0.5694,
+        "4": 0.586
+      },
+      "mean": 0.5749,
+      "min": 0.5573,
+      "max": 0.6001,
+      "published": 0.5784
+    },
+    "crps": {
+      "per_seed": {
+        "0": 0.2402,
+        "1": 0.2327,
+        "2": 0.2351,
+        "3": 0.2378,
+        "4": 0.2314
+      },
+      "mean": 0.2355,
+      "min": 0.2314,
+      "max": 0.2402,
+      "published": 0.231
+    },
+    "coverage_90": {
+      "per_seed": {
+        "0": 0.8642,
+        "1": 0.8808,
+        "2": 0.8867,
+        "3": 0.88,
+        "4": 0.8908
+      },
+      "mean": 0.8805,
+      "min": 0.8642,
+      "max": 0.8908,
+      "published": 0.8958
+    },
+    "coverage_50": {
+      "per_seed": {
+        "0": 0.4917,
+        "1": 0.5058,
+        "2": 0.5175,
+        "3": 0.51,
+        "4": 0.5258
+      },
+      "mean": 0.5102,
+      "min": 0.4917,
+      "max": 0.5258,
+      "published": 0.5367
+    },
+    "pi_width_90": {
+      "per_seed": {
+        "0": 1.4372,
+        "1": 1.4252,
+        "2": 1.4452,
+        "3": 1.4418,
+        "4": 1.4508
+      },
+      "mean": 1.44,
+      "min": 1.4252,
+      "max": 1.4508,
+      "published": 1.4412
+    }
+  },
+  "timing_seconds_per_window": {
+    "mps_24h_50samples": {
+      "first_incl_warmup": 5.92,
+      "mean_after_warmup": 1.75,
+      "n": 3
+    },
+    "mps_168h_50samples": {
+      "first_incl_warmup": 30.32,
+      "mean_after_warmup": 14.13,
+      "n": 2
+    },
+    "cpu_24h_50samples": {
+      "first_incl_warmup": 4.31,
+      "mean_after_warmup": 4.03,
+      "n": 3
+    },
+    "seed0_full_run_wall_s": 1267.72,
+    "seed0_full_run_windows": 200
+  },
+  "path_note": "Machine-specific paths are replaced by placeholders: <repo root> is the repository checkout, <helper dir> a git-ignored directory that held the helper scripts (their sources are embedded in this file or in the result file), <extra site-packages> the second environment's site-packages. Notes about the local set-up were reworded; no number was changed."
+}

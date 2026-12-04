@@ -1,0 +1,31 @@
+{
+  "model_path": "models/windfm",
+  "tokenizer_path": "models/windfm-tokenizer",
+  "pred_horizons": [
+    24
+  ],
+  "n_samples": 50,
+  "lookback": 240,
+  "temperature": 1.0,
+  "top_p": 1.0,
+  "device": "mps",
+  "wall_time_seconds": 89.32,
+  "results": {
+    "hill_of_towie": {
+      "24": {
+        "mae": 0.3186906621904742,
+        "rmse": 0.45545046739513934,
+        "r_squared": 0.5860053448191422,
+        "mape": 786.8338236145755,
+        "crps": 0.2313945970539072,
+        "aql": 0.23558560880115365,
+        "coverage_90": 0.8908333333333334,
+        "coverage_50": 0.5258333333333334,
+        "pi_width_90": 1.450757790782178,
+        "pi_width_50": 0.678000336997211,
+        "n_windows": 50,
+        "n_timesteps": 1200
+      }
+    }
+  }
+}

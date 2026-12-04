@@ -113,8 +113,8 @@ class TestEstimatePower:
     def test_rated_at_rated_speed(self):
         ts = get_turbine("Vestas V90-2.0")
         power = estimate_power("Vestas V90-2.0", ts.rated_speed_ms)
-        # Should be at or very close to rated power
-        assert abs(power - ts.rated_power_kw) < 1.0
+        # rated_speed_ms is the first curve speed with >= 99% of rated power
+        assert power >= 0.99 * ts.rated_power_kw
 
     def test_between_cutin_and_rated_is_positive(self):
         ts = get_turbine("Vestas V90-2.0")
@@ -131,12 +131,13 @@ class TestEstimatePower:
             assert powers[i] >= powers[i - 1] - 0.01  # small tolerance
 
     def test_flat_at_rated(self):
-        """Power should be constant between rated and cut-out."""
+        """Power should stay near rated between rated and cut-out (the
+        published GE 2.5-120 curve tops out at 2530 kW, 1.2% above rated)."""
         ts = get_turbine("GE 2.5-120")
         speeds = np.arange(ts.rated_speed_ms, ts.cut_out_speed_ms, 0.5)
         powers = [estimate_power("GE 2.5-120", s) for s in speeds]
         for p in powers:
-            assert abs(p - ts.rated_power_kw) < 1.0
+            assert 0.99 * ts.rated_power_kw <= p <= 1.02 * ts.rated_power_kw
 
 
 class TestEstimatePowerArray:

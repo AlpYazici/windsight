@@ -1,0 +1,37 @@
+{
+  "command": "python -I -B weather_vs_measured.py  (run from the repository root; the script is the code field)",
+  "code": "\"\"\"Compare the app's archive-derived hub-height wind and curve power with the\nmeasured Hill of Towie 2020 farm means, hour by hour (diagnostic only).\"\"\"\nimport json, sys\nfrom pathlib import Path\nimport numpy as np, pandas as pd\nROOT = Path.cwd()  # run from the repository root\nsys.path.insert(0, str(ROOT / \"scripts\"))\nimport evaluate_app as EA\nfrom src.pipeline.synthetic_power import generate_synthetic_power\n\ninfo = EA.ev.DATASET_REGISTRY[EA.DATASET]\ndf = pd.read_parquet(info[\"path\"])\nspec = EA.get_turbine(EA.TURBINE)\nw, _, path = EA.load_archive_weather(EA.SITE_LAT, EA.SITE_LON, \"2020-01-01\", \"2021-01-01\",\n                                     spec.hub_height_m, ROOT / \"data\" / \"open_meteo\" / \"raw\")\nw = w.set_index(\"time\")\nw[\"curve_mw\"] = generate_synthetic_power(w[\"wind_speed\"].to_numpy(), EA.TURBINE)\nfarm = df.groupby(\"time\").agg(wind=(\"wind_speed\", \"mean\"), power=(\"power\", \"mean\"), n=(\"TurbID\", \"size\"))\nj = farm.join(w[[\"wind_speed\", \"curve_mw\"]], how=\"inner\")\n\ndef corr(a, b):\n    return float(np.corrcoef(a, b)[0, 1])\n\nlags = {}\nfor lag in range(-3, 4):\n    s = w[\"wind_speed\"].shift(lag).reindex(j.index)\n    ok = s.notna()\n    lags[str(lag)] = corr(j[\"wind\"][ok], s[ok])\nout = {\n    \"command\": \"python -I -B weather_vs_measured.py  (run from the repository root; the script is the code field)\",\n    \"code\": Path(__file__).read_text(),\n    \"archive_cache_file\": str(path.relative_to(ROOT)),\n    \"hours\": int(len(j)),\n    \"period\": [str(j.index.min()), str(j.index.max())],\n    \"measured_nacelle_wind_farm_mean_ms\": float(j[\"wind\"].mean()),\n    \"archive_hub_wind_mean_ms\": float(j[\"wind_speed\"].mean()),\n    \"archive_over_measured_wind_ratio\": float(j[\"wind_speed\"].mean() / j[\"wind\"].mean()),\n    \"hourly_wind_correlation\": corr(j[\"wind\"], j[\"wind_speed\"]),\n    \"wind_correlation_by_lag_hours\": lags,\n    \"lag_note\": \"lag k compares measured hour t with archive hour t-k; for diagnosis only, nothing is shifted in the evaluation\",\n    \"measured_power_farm_mean_mw\": float(j[\"power\"].mean()),\n    \"archive_curve_power_mean_mw\": float(j[\"curve_mw\"].mean()),\n    \"archive_curve_power_bias_mw\": float((j[\"curve_mw\"] - j[\"power\"]).mean()),\n    \"hourly_power_correlation\": corr(j[\"power\"], j[\"curve_mw\"]),\n    \"mae_curve_vs_farm_mean_power_mw\": float((j[\"curve_mw\"] - j[\"power\"]).abs().mean()),\n    \"share_of_hours_archive_wind_below_cut_in\": float((j[\"wind_speed\"] < spec.cut_in_speed_ms).mean()),\n    \"share_of_hours_archive_wind_above_cut_out\": float((j[\"wind_speed\"] > spec.cut_out_speed_ms).mean()),\n    \"measured_power_farm_mean_when_archive_below_cut_in_mw\": float(j.loc[j[\"wind_speed\"] < spec.cut_in_speed_ms, \"power\"].mean()),\n    \"cut_in_cut_out_ms\": [spec.cut_in_speed_ms, spec.cut_out_speed_ms],\n    \"note\": \"Farm means over the turbines reporting in each hour; the evaluation scores single turbines, so these MAEs are not comparable with its tables.\",\n}\ndest = ROOT / \"outputs\" / \"evaluation\" / \"app_pipeline_hot2020\" / \"weather_vs_measured.json\"\ndest.write_text(json.dumps(out, indent=2) + \"\\n\")\nprint({k: v for k, v in out.items() if k != \"code\"})\n",
+  "archive_cache_file": "data/open_meteo/raw/archive_57.5058_-3.0684_2020-01-01_2021-01-01.json",
+  "hours": 8780,
+  "period": [
+    "2020-01-01 00:00:00+00:00",
+    "2021-01-01 00:00:00+00:00"
+  ],
+  "measured_nacelle_wind_farm_mean_ms": 6.839442316759752,
+  "archive_hub_wind_mean_ms": 6.795520908542912,
+  "archive_over_measured_wind_ratio": 0.9935782179039345,
+  "hourly_wind_correlation": 0.9089630971552393,
+  "wind_correlation_by_lag_hours": {
+    "-3": 0.8489060575342015,
+    "-2": 0.8838806743457275,
+    "-1": 0.9080846542886558,
+    "0": 0.9089630971552393,
+    "1": 0.8868184800762138,
+    "2": 0.8540210042588148,
+    "3": 0.8174787476085904
+  },
+  "lag_note": "lag k compares measured hour t with archive hour t-k; for diagnosis only, nothing is shifted in the evaluation",
+  "measured_power_farm_mean_mw": 0.6540917025690682,
+  "archive_curve_power_mean_mw": 0.6442915028107604,
+  "archive_curve_power_bias_mw": -0.009800199758307851,
+  "hourly_power_correlation": 0.8988546898420322,
+  "mae_curve_vs_farm_mean_power_mw": 0.1955397352456148,
+  "share_of_hours_archive_wind_below_cut_in": 0.10842824601366742,
+  "share_of_hours_archive_wind_above_cut_out": 0.0,
+  "measured_power_farm_mean_when_archive_below_cut_in_mw": 0.017477067312498536,
+  "cut_in_cut_out_ms": [
+    3.0,
+    25.0
+  ],
+  "note": "Farm means over the turbines reporting in each hour; the evaluation scores single turbines, so these MAEs are not comparable with its tables."
+}

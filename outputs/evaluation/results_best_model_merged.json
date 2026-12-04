@@ -1,6 +1,6 @@
 {
-  "model_path": "/Users/alpyazici/ARCH/Projects/windsight/outputs/lora/best_model_merged.pt",
-  "tokenizer_path": "/Users/alpyazici/ARCH/Projects/windsight/models/windfm-tokenizer",
+  "model_path": "outputs/lora/best_model_merged.pt",
+  "tokenizer_path": "models/windfm-tokenizer",
   "pred_horizons": [
     24,
     48,
