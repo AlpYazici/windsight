@@ -53,6 +53,17 @@ DEMO_NOTICE = (
     "turbine power curve (synthetic wind if the weather request failed), with hand-set "
     "P5-P95 bands."
 )
+DEMO_BAND_METHOD = (
+    "Not sampled: power_kw and p50 are the power curve applied to forecast wind; "
+    "p5/p95 = p50 x (1 -/+ 1.6 f) and p25/p75 = p50 x (1 -/+ 0.67 f), clipped to "
+    "[0, rated power], with f a hand-set function of wind speed."
+)
+SAMPLED_BAND_METHOD = (
+    "power_kw and p50 are the median, p5/p25/p75/p95 the empirical 5th/25th/75th/95th "
+    "percentiles, of {n} sampled WindFM forecasts, each clipped to [0, rated power] and "
+    "set to 0 where forecast wind is below cut-in or above cut-out. Daily energy and "
+    "capacity factor are computed from the hourly median."
+)
 
 # ---------------------------------------------------------------------------
 # FastAPI application
@@ -111,6 +122,8 @@ class ForecastResponse(BaseModel):
     generated_at: str
     source: str = "windfm"  # "windfm" or "demo"
     notice: Optional[str] = None
+    n_samples: Optional[int] = None  # WindFM futures behind the percentiles (None in demo mode)
+    band_method: str  # what power_kw/p50 and p5..p95 are
 
 
 class TurbineDetail(BaseModel):
@@ -218,6 +231,7 @@ def _generate_mock_forecast(
         generated_at=now.strftime("%Y-%m-%dT%H:%MZ"),
         source="demo",
         notice=DEMO_NOTICE,
+        band_method=DEMO_BAND_METHOD,
     ).model_dump()
 
 
@@ -324,4 +338,6 @@ async def forecast(req: ForecastRequest):
         capacity_factor=round(result.capacity_factor, 4),
         generated_at=result.generated_at if isinstance(result.generated_at, str)
             else result.generated_at.strftime("%Y-%m-%dT%H:%MZ"),
+        n_samples=result.n_samples,
+        band_method=SAMPLED_BAND_METHOD.format(n=result.n_samples),
     )

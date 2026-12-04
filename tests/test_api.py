@@ -52,6 +52,7 @@ def _fake_result(hours: int = 168):
         daily_energy_mwh=[24.0] * 7,
         capacity_factor=0.5,
         generated_at="2026-01-01T00:00Z",
+        n_samples=30,
     )
 
 
@@ -104,6 +105,8 @@ class TestForecastSuccess:
         assert resp.notice is None
         assert len(resp.forecast) == 168
         assert resp.forecast[0].p50 == 1000.0
+        assert resp.n_samples == 30
+        assert "median" in resp.band_method and "30 sampled WindFM forecasts" in resp.band_method
 
 
 class TestDemoMode:
@@ -127,4 +130,6 @@ class TestDemoMode:
         assert resp.source == "demo"
         assert resp.notice and resp.notice.startswith("DEMO DATA")
         assert len(resp.forecast) == 168
+        assert resp.n_samples is None
+        assert resp.band_method.startswith("Not sampled")
 

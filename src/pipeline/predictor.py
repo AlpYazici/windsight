@@ -1,14 +1,16 @@
 """End-to-end wind power prediction pipeline.
 
 Takes a location (lat/lon or city name) and a turbine model, fetches weather
-data, generates synthetic power for the historical window, runs WindFM
-inference, post-processes the results, and returns a structured
-``ForecastResult``.
+data, generates synthetic power for the historical window, draws N sampled
+futures from WindFM, post-processes each sample, and returns a structured
+``ForecastResult`` whose P50 is the median and P5/P25/P75/P95 the empirical
+percentiles of those N samples.
 """
 
 from __future__ import annotations
 
 import logging
+import os
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Optional
@@ -29,7 +31,14 @@ logger = logging.getLogger(__name__)
 HISTORY_DAYS = 10
 FORECAST_HOURS = 168  # 7 days
 MAX_CONTEXT = 512  # WindFM maximum context window
-SAMPLE_COUNT = 1
+# Sampled futures per forecast. 30 is the largest multiple of 10 that keeps one
+# 7-day forecast under 10 s on an M5 Pro (MPS); 50 takes ~14 s. Measurements:
+# outputs/evaluation/app_bands/. Override with WINDSIGHT_SAMPLE_COUNT.
+SAMPLE_COUNT = int(os.environ.get("WINDSIGHT_SAMPLE_COUNT", "30"))
+# A 5th-95th percentile band of N samples holds the outcome only about
+# 0.9 * (N - 1) / (N + 1) of the time even if the samples are perfectly
+# calibrated (81% at N = 20, 84% at 30, 86.5% at 50); fewer than 20 are refused.
+MIN_SAMPLE_COUNT = 20
 TEMPERATURE = 1.0
 TOP_P = 1.0
 PERCENTILES = (5, 25, 50, 75, 95)
@@ -50,11 +59,12 @@ class ForecastResult:
     location: dict  # lat, lon, elevation_m, city (if geocoded)
     turbine: dict  # model, manufacturer, rated_power_kw, hub_height_m
     timestamps: list  # UTC timestamps for each forecast hour
-    power_kw: dict  # P5, P25, P50, P75, P95 arrays (in kW)
-    daily_energy_mwh: list  # 7 values, one per day
-    capacity_factor: float  # overall capacity factor
+    power_kw: dict  # P5, P25, P50, P75, P95 arrays (in kW), percentiles across the samples
+    daily_energy_mwh: list  # 7 values, one per day (sums of the hourly P50)
+    capacity_factor: float  # overall capacity factor (from the hourly P50)
     weather: dict  # wind_speed, wind_direction, temperature arrays (for display)
     generated_at: str  # ISO timestamp
+    n_samples: int  # number of WindFM sampled futures the percentiles come from
 
 
 # ---------------------------------------------------------------------------
@@ -210,6 +220,7 @@ def predict(
     turbine_model: str,
     model_path: Optional[str] = None,
     city_name: Optional[str] = None,
+    sample_count: int = SAMPLE_COUNT,
 ) -> ForecastResult:
     """Run the full prediction pipeline.
 
@@ -225,11 +236,19 @@ def predict(
     city_name : str, optional
         If the call originates from ``predict_from_city``, this is passed
         through so the result includes the city name.
+    sample_count : int
+        Number of futures sampled from WindFM; at least ``MIN_SAMPLE_COUNT``.
 
     Returns
     -------
     ForecastResult
     """
+    if sample_count < MIN_SAMPLE_COUNT:
+        raise ValueError(
+            f"sample_count must be at least {MIN_SAMPLE_COUNT} for sampled "
+            f"percentile bands, got {sample_count}."
+        )
+
     logger.info(
         "Starting prediction pipeline: lat=%.4f, lon=%.4f, turbine=%s",
         lat, lon, turbine_model,
@@ -311,7 +330,7 @@ def predict(
 
     logger.info(
         "Running inference: context=%d hours, prediction=%d hours, samples=%d",
-        len(context_df), len(y_timestamps), SAMPLE_COUNT,
+        len(context_df), len(y_timestamps), sample_count,
     )
 
     # The predictor expects a DataFrame with the 6 feature columns (no NaNs)
@@ -329,41 +348,25 @@ def predict(
         pred_len=len(y_timestamps),
         T=TEMPERATURE,
         top_p=TOP_P,
-        sample_count=SAMPLE_COUNT,
+        sample_count=sample_count,
         verbose=True,
     )
 
-    # pred_df: index = y_timestamps, columns = pred-0 .. pred-(SAMPLE_COUNT-1)
+    # pred_df: index = y_timestamps, columns = pred-0 .. pred-(sample_count-1)
     # Values are power in MW (denormalised from the z-score using history stats)
     samples_mw = pred_df.values  # shape (pred_len, sample_count)
-
-    # ---- 9. Compute percentiles ---------------------------------------------
     samples_kw = samples_mw * 1000.0  # convert MW -> kW
 
-    # ---- 10. Post-process: clip & physical constraints ----------------------
+    # ---- 9. Post-process each sample: clip & physical constraints -----------
     forecast_wind = forecast["wind_speed"].values[:len(y_timestamps)]
 
-    # Apply constraints to each sample
     for s in range(samples_kw.shape[1]):
         samples_kw[:, s] = apply_physical_constraints(
             samples_kw[:, s], forecast_wind, turbine_model,
         )
 
-    if samples_kw.shape[1] >= 5:
-        power_percentiles = _compute_percentiles(samples_kw, PERCENTILES)
-    else:
-        # Too few samples for meaningful percentiles; estimate bands from
-        # the single prediction using forecast wind speed uncertainty.
-        p50 = samples_kw[:, 0]
-        uncertainty = np.clip(forecast_wind * 0.15 + 0.5, 0.5, 5.0)
-        frac = np.clip(uncertainty / (forecast_wind + 1e-6), 0.05, 0.6)
-        power_percentiles = {
-            "P5": np.clip(p50 * (1 - 1.6 * frac), 0, spec.rated_power_kw),
-            "P25": np.clip(p50 * (1 - 0.67 * frac), 0, spec.rated_power_kw),
-            "P50": p50,
-            "P75": np.clip(p50 * (1 + 0.67 * frac), 0, spec.rated_power_kw),
-            "P95": np.clip(p50 * (1 + 1.6 * frac), 0, spec.rated_power_kw),
-        }
+    # ---- 10. Median and empirical percentiles across the samples ------------
+    power_percentiles = _compute_percentiles(samples_kw, PERCENTILES)
 
     # Convert percentile arrays to plain lists for JSON-friendliness
     power_kw_out = {
@@ -403,6 +406,7 @@ def predict(
         capacity_factor=capacity_factor,
         weather=weather_display,
         generated_at=datetime.now(timezone.utc).isoformat(),
+        n_samples=sample_count,
     )
 
     logger.info(
