@@ -90,11 +90,14 @@ curl -X POST http://localhost:8000/forecast \
   -d '{"lat": 55.95, "lon": -3.19, "turbine_model": "Vestas V90"}'
 ```
 
+If the model cannot run (missing weights, import error, weather or inference failure), `POST /forecast` returns HTTP 503 with the reason and no forecast; `/health` reports `pipeline_available` and `pipeline_error`. For frontend work without the model, start the API with `WINDSIGHT_DEMO_MODE=1`: `/forecast` then skips WindFM and returns the Open-Meteo wind forecast run through the power curve with hand-set bands, marked `"source": "demo"` with a `notice`. Demo mode is off by default.
+
 The forecast response includes:
 - 168 hourly timesteps with P5/P25/P50/P75/P95 percentiles (kW) — confidence bands are estimated from wind speed uncertainty, not from multiple model samples. Set `SAMPLE_COUNT >= 20` in `src/pipeline/predictor.py` for true probabilistic bands.
 - Daily energy production (MWh)
 - Capacity factor
 - Location metadata (elevation)
+- `source` (`"windfm"`, or `"demo"` in demo mode) and `notice` (set only in demo mode)
 
 ### Python
 

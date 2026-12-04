@@ -1,8 +1,15 @@
 """WindSight FastAPI service.
 
 Provides wind power forecast endpoints backed by the WindSight prediction
-pipeline.  Falls back to physics-based mock data when the pipeline module
-is not yet available, so the API and dashboard can be developed independently.
+pipeline. When the pipeline cannot run (import failure, missing weights,
+weather or model error), /forecast answers HTTP 503 with the reason and
+returns no numbers.
+
+Demo mode is off by default. With WINDSIGHT_DEMO_MODE=1, /forecast does not
+call the model; it converts the Open-Meteo wind forecast through the turbine
+power curve (synthetic wind if that request fails) and adds hand-set bands, so
+the dashboard can be developed without the model. Every demo response has
+source="demo" and a notice saying it is not a WindFM forecast.
 
 Run:
     uvicorn api:app --reload
@@ -12,6 +19,7 @@ from __future__ import annotations
 
 import logging
 import math
+import os
 import random
 from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
@@ -25,17 +33,26 @@ from pydantic import BaseModel, Field
 from src.data.turbine_db import get_turbine, list_turbines, TurbineSpec
 from src.api.weather import geocode, get_elevation, fetch_forecast
 
+logger = logging.getLogger(__name__)
+
 # ---------------------------------------------------------------------------
-# Try importing the real predictor; fall back to mock if unavailable
+# Import the predictor; if that fails, /health and /forecast report why
 # ---------------------------------------------------------------------------
 _PIPELINE_AVAILABLE = False
+_PIPELINE_ERROR: Optional[str] = None
 try:
     from src.pipeline.predictor import predict, ForecastResult  # noqa: F401
     _PIPELINE_AVAILABLE = True
-except Exception:
-    pass
+except Exception as exc:
+    _PIPELINE_ERROR = f"{type(exc).__name__}: {exc}"
+    logger.error("Prediction pipeline could not be imported: %s", _PIPELINE_ERROR)
 
-logger = logging.getLogger(__name__)
+DEMO_MODE = os.environ.get("WINDSIGHT_DEMO_MODE", "").strip().lower() in ("1", "true", "yes")
+DEMO_NOTICE = (
+    "DEMO DATA, not a WindFM forecast: Open-Meteo forecast wind converted through the "
+    "turbine power curve (synthetic wind if the weather request failed), with hand-set "
+    "P5-P95 bands."
+)
 
 # ---------------------------------------------------------------------------
 # FastAPI application
@@ -92,6 +109,8 @@ class ForecastResponse(BaseModel):
     daily_energy_mwh: list[float]
     capacity_factor: float
     generated_at: str
+    source: str = "windfm"  # "windfm" or "demo"
+    notice: Optional[str] = None
 
 
 class TurbineDetail(BaseModel):
@@ -109,14 +128,14 @@ class TurbineDetail(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# Mock forecast generator
+# Demo forecast generator (only used when DEMO_MODE is set)
 # ---------------------------------------------------------------------------
 def _generate_mock_forecast(
     lat: float,
     lon: float,
     turbine: TurbineSpec,
 ) -> dict:
-    """Generate plausible mock forecast data using the turbine power curve.
+    """Generate labelled demo data using the turbine power curve.
 
     Uses real weather forecast data from Open-Meteo when available, otherwise
     falls back to synthetic wind speed patterns.
@@ -197,6 +216,8 @@ def _generate_mock_forecast(
         daily_energy_mwh=daily_energy,
         capacity_factor=round(cf, 4),
         generated_at=now.strftime("%Y-%m-%dT%H:%MZ"),
+        source="demo",
+        notice=DEMO_NOTICE,
     ).model_dump()
 
 
@@ -207,8 +228,10 @@ def _generate_mock_forecast(
 async def health():
     """Health check endpoint."""
     return {
-        "status": "ok",
+        "status": "ok" if _PIPELINE_AVAILABLE or DEMO_MODE else "degraded",
         "pipeline_available": _PIPELINE_AVAILABLE,
+        "pipeline_error": _PIPELINE_ERROR,
+        "demo_mode": DEMO_MODE,
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
 
@@ -245,55 +268,60 @@ async def forecast(req: ForecastRequest):
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
 
-    # Use real pipeline if available, otherwise mock
-    if _PIPELINE_AVAILABLE:
+    if DEMO_MODE:
         try:
-            result = predict(req.lat, req.lon, req.turbine_model)
-            # Convert ForecastResult to response format
-            timestamps = result.timestamps
-            power_dict = result.power_kw  # dict with P5, P25, P50, P75, P95
-
-            forecast_steps = []
-            for i, ts in enumerate(timestamps):
-                ts_str = ts.strftime("%Y-%m-%dT%H:%MZ") if hasattr(ts, "strftime") else str(ts)
-                forecast_steps.append(ForecastTimeStep(
-                    time=ts_str,
-                    power_kw=round(float(power_dict["P50"][i]), 1),
-                    p5=round(float(power_dict["P5"][i]), 1),
-                    p25=round(float(power_dict["P25"][i]), 1),
-                    p50=round(float(power_dict["P50"][i]), 1),
-                    p75=round(float(power_dict["P75"][i]), 1),
-                    p95=round(float(power_dict["P95"][i]), 1),
-                ))
-
-            try:
-                elev = get_elevation(req.lat, req.lon)
-            except Exception:
-                elev = 0.0
-
-            return ForecastResponse(
-                location=LocationInfo(
-                    lat=round(req.lat, 4),
-                    lon=round(req.lon, 4),
-                    elevation_m=round(elev, 1),
-                ),
-                turbine=TurbineInfo(
-                    model=turbine.full_name,
-                    rated_power_kw=turbine.rated_power_kw,
-                ),
-                forecast=forecast_steps,
-                daily_energy_mwh=[round(e, 2) for e in result.daily_energy_mwh],
-                capacity_factor=round(result.capacity_factor, 4),
-                generated_at=result.generated_at if isinstance(result.generated_at, str)
-                    else result.generated_at.strftime("%Y-%m-%dT%H:%MZ"),
-            )
+            return ForecastResponse(**_generate_mock_forecast(req.lat, req.lon, turbine))
         except Exception as exc:
-            logger.warning("Pipeline prediction failed, falling back to mock: %s", exc)
+            logger.exception("Demo forecast generation failed")
+            raise HTTPException(status_code=500, detail=f"Demo forecast generation failed: {exc}")
 
-    # Mock / fallback
+    if not _PIPELINE_AVAILABLE:
+        raise HTTPException(
+            status_code=503,
+            detail=f"Forecast unavailable: the prediction pipeline could not be loaded ({_PIPELINE_ERROR}).",
+        )
+
     try:
-        data = _generate_mock_forecast(req.lat, req.lon, turbine)
-        return ForecastResponse(**data)
+        result = predict(req.lat, req.lon, req.turbine_model)
     except Exception as exc:
-        logger.exception("Mock forecast generation failed")
-        raise HTTPException(status_code=500, detail=f"Forecast generation failed: {exc}")
+        logger.exception("Pipeline prediction failed")
+        raise HTTPException(status_code=503, detail=f"Forecast unavailable: {exc}")
+
+    # Convert ForecastResult to response format
+    timestamps = result.timestamps
+    power_dict = result.power_kw  # dict with P5, P25, P50, P75, P95
+
+    forecast_steps = []
+    for i, ts in enumerate(timestamps):
+        ts_str = ts.strftime("%Y-%m-%dT%H:%MZ") if hasattr(ts, "strftime") else str(ts)
+        forecast_steps.append(ForecastTimeStep(
+            time=ts_str,
+            power_kw=round(float(power_dict["P50"][i]), 1),
+            p5=round(float(power_dict["P5"][i]), 1),
+            p25=round(float(power_dict["P25"][i]), 1),
+            p50=round(float(power_dict["P50"][i]), 1),
+            p75=round(float(power_dict["P75"][i]), 1),
+            p95=round(float(power_dict["P95"][i]), 1),
+        ))
+
+    try:
+        elev = get_elevation(req.lat, req.lon)
+    except Exception:
+        elev = 0.0
+
+    return ForecastResponse(
+        location=LocationInfo(
+            lat=round(req.lat, 4),
+            lon=round(req.lon, 4),
+            elevation_m=round(elev, 1),
+        ),
+        turbine=TurbineInfo(
+            model=turbine.full_name,
+            rated_power_kw=turbine.rated_power_kw,
+        ),
+        forecast=forecast_steps,
+        daily_energy_mwh=[round(e, 2) for e in result.daily_energy_mwh],
+        capacity_factor=round(result.capacity_factor, 4),
+        generated_at=result.generated_at if isinstance(result.generated_at, str)
+            else result.generated_at.strftime("%Y-%m-%dT%H:%MZ"),
+    )
