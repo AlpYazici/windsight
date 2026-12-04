@@ -115,7 +115,7 @@ WindSight uses [WindFM](https://github.com/shiyu-coder/WindFM) (Shi et al., 2025
 - **Normalization**: Per-window z-score (automatic)
 - **Context**: Up to 512 hourly timesteps
 - **Inference**: Autoregressive token-by-token generation with nucleus sampling
-- **Device**: Supports CPU, CUDA, and Apple Silicon MPS (2.6x faster than CPU)
+- **Device**: Supports CPU, CUDA, and Apple Silicon MPS (2.6x faster than CPU). The device is chosen automatically: MPS if available, then CUDA, then CPU (`scripts/evaluate.py --device` overrides it)
 
 The model is used **zero-shot** — no fine-tuning required. It generalizes to any location worldwide using weather data from Open-Meteo.
 

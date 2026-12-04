@@ -49,6 +49,7 @@ if str(PROJECT_ROOT / "src") not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
 from model.windfm import WindFM, WindFMTokenizer, WindFMPredictor, calc_time_stamps  # noqa: E402
+from models.windfm_wrapper import select_device  # noqa: E402
 from evaluation.metrics import (  # noqa: E402
     block_bootstrap,
     compute_all_metrics,
@@ -643,9 +644,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--device",
         type=str,
-        default="mps",
-        choices=["mps", "cpu", "cuda"],
-        help="Compute device.",
+        default="auto",
+        choices=["auto", "mps", "cpu", "cuda"],
+        help="Compute device; auto picks MPS, then CUDA, then CPU.",
     )
     parser.add_argument(
         "--output_dir",
@@ -686,6 +687,7 @@ def parse_args() -> argparse.Namespace:
 
 def main():
     args = parse_args()
+    args.device = select_device(args.device)
 
     # Resolve relative paths w.r.t. project root
     model_path = (

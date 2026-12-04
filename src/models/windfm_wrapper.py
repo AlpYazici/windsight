@@ -2,7 +2,8 @@
 Wrapper around the WindFM model and tokenizer for inference and fine-tuning access.
 
 Loads pre-trained weights from local safetensors files and provides:
-  - inference via the WindFMPredictor API (configurable device)
+  - inference via the WindFMPredictor API (device chosen automatically
+    unless given: MPS, then CUDA, then CPU)
   - direct access to model / tokenizer nn.Modules for fine-tuning
 """
 
@@ -30,6 +31,18 @@ _DEFAULT_MODEL_PATH = _PROJECT_ROOT / "models" / "windfm"
 _DEFAULT_TOKENIZER_PATH = _PROJECT_ROOT / "models" / "windfm-tokenizer"
 
 
+def select_device(device: str | None = None) -> str:
+    """Return *device* if one is given (other than "auto"), otherwise the
+    first available of "mps", "cuda" and "cpu"."""
+    if device and device != "auto":
+        return device
+    if torch.backends.mps.is_available():
+        return "mps"
+    if torch.cuda.is_available():
+        return "cuda"
+    return "cpu"
+
+
 class WindFMWrapper:
     """High-level wrapper that owns a WindFM AR model + tokenizer pair."""
 
@@ -37,11 +50,11 @@ class WindFMWrapper:
         self,
         model_path: str | Path | None = None,
         tokenizer_path: str | Path | None = None,
-        device: str = "mps",
+        device: str | None = None,
         max_context: int = 512,
         clip: float = 5.0,
     ):
-        self.device = device
+        self.device = select_device(device)
         self.max_context = max_context
         self.clip = clip
 
