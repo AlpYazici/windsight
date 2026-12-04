@@ -1,0 +1,321 @@
+{
+  "purpose": "Does Open-Meteo hold archived weather forecasts for Hill of Towie in 2020 (the measured period), for a weather-driven forecast baseline?",
+  "checked_on": "2026-12-04",
+  "requests": [
+    {
+      "command": "curl -s -m 60 'https://archive-api.open-meteo.com/v1/archive?latitude=57.5058&longitude=-3.0684&start_date=2020-01-01&end_date=2020-01-01&hourly=wind_speed_10m,wind_speed_80m,wind_direction_10m,wind_direction_80m,temperature_2m,surface_pressure&wind_speed_unit=ms&timezone=UTC'",
+      "grid_cell": [
+        57.469242,
+        -3.083496
+      ],
+      "hours_returned": 24,
+      "non_null_values": {
+        "wind_speed_10m": 24,
+        "wind_speed_80m": 24,
+        "wind_direction_10m": 24,
+        "wind_direction_80m": 24,
+        "temperature_2m": 24,
+        "surface_pressure": 24
+      },
+      "first_values": {
+        "wind_speed_10m": [
+          5.52,
+          5.96,
+          6.24,
+          6.1
+        ],
+        "wind_speed_80m": [
+          10.65,
+          10.98,
+          11.46,
+          11.33
+        ],
+        "wind_direction_10m": [
+          235,
+          235,
+          235,
+          235
+        ],
+        "wind_direction_80m": [
+          235,
+          237,
+          236,
+          237
+        ],
+        "temperature_2m": [
+          3.7,
+          4.1,
+          4.4,
+          4.7
+        ],
+        "surface_pressure": [
+          986.9,
+          986.3,
+          985.2,
+          984.3
+        ]
+      },
+      "note": "Archive with the app's variables and default model: wind_speed_80m is available."
+    },
+    {
+      "command": "curl -s -m 60 'https://archive-api.open-meteo.com/v1/archive?latitude=57.5058&longitude=-3.0684&start_date=2020-01-01&end_date=2020-01-01&hourly=wind_speed_10m,wind_speed_80m&wind_speed_unit=ms&timezone=UTC&models=ecmwf_ifs'",
+      "grid_cell": [
+        57.469242,
+        -3.083496
+      ],
+      "hours_returned": 24,
+      "non_null_values": {
+        "wind_speed_10m": 24,
+        "wind_speed_80m": 24
+      },
+      "first_values": {
+        "wind_speed_10m": [
+          5.52,
+          5.96,
+          6.24,
+          6.1
+        ],
+        "wind_speed_80m": [
+          10.65,
+          10.98,
+          11.46,
+          11.33
+        ]
+      },
+      "note": "Archive, models=ecmwf_ifs."
+    },
+    {
+      "command": "curl -s -m 60 'https://archive-api.open-meteo.com/v1/archive?latitude=57.5058&longitude=-3.0684&start_date=2020-01-01&end_date=2020-01-01&hourly=wind_speed_10m,wind_speed_80m&wind_speed_unit=ms&timezone=UTC&models=era5'",
+      "grid_cell": [
+        57.5,
+        -3.0
+      ],
+      "hours_returned": 24,
+      "non_null_values": {
+        "wind_speed_10m": 24,
+        "wind_speed_80m": 24
+      },
+      "first_values": {
+        "wind_speed_10m": [
+          3.92,
+          4.33,
+          4.74,
+          4.95
+        ],
+        "wind_speed_80m": [
+          8.23,
+          8.64,
+          9.1,
+          9.35
+        ]
+      },
+      "note": "Archive, models=era5."
+    },
+    {
+      "command": "curl -s -m 60 'https://archive-api.open-meteo.com/v1/archive?latitude=57.5058&longitude=-3.0684&start_date=2020-01-01&end_date=2020-01-01&hourly=wind_speed_10m,wind_speed_80m&wind_speed_unit=ms&timezone=UTC&models=era5_land'",
+      "grid_cell": [
+        57.5,
+        -3.0999908
+      ],
+      "hours_returned": 24,
+      "non_null_values": {
+        "wind_speed_10m": 0,
+        "wind_speed_80m": 0
+      },
+      "first_values": {
+        "wind_speed_10m": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "wind_speed_80m": [
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "note": "Archive, models=era5_land."
+    },
+    {
+      "command": "curl -s -m 60 'https://archive-api.open-meteo.com/v1/archive?latitude=57.5058&longitude=-3.0684&start_date=2020-01-01&end_date=2020-01-01&hourly=wind_speed_10m,wind_speed_80m&wind_speed_unit=ms&timezone=UTC&models=era5_seamless'",
+      "grid_cell": [
+        57.5,
+        -3.0999908
+      ],
+      "hours_returned": 24,
+      "non_null_values": {
+        "wind_speed_10m": 24,
+        "wind_speed_80m": 24
+      },
+      "first_values": {
+        "wind_speed_10m": [
+          3.92,
+          4.33,
+          4.74,
+          4.95
+        ],
+        "wind_speed_80m": [
+          8.23,
+          8.64,
+          9.1,
+          9.35
+        ]
+      },
+      "note": "Archive, models=era5_seamless."
+    },
+    {
+      "command": "curl -s -m 60 'https://historical-forecast-api.open-meteo.com/v1/forecast?latitude=57.5058&longitude=-3.0684&start_date=2020-01-01&end_date=2020-01-01&hourly=wind_speed_10m,wind_speed_80m&wind_speed_unit=ms&timezone=UTC'",
+      "grid_cell": [
+        57.506916,
+        -3.0690308
+      ],
+      "hours_returned": 24,
+      "non_null_values": {
+        "wind_speed_10m": 24,
+        "wind_speed_80m": 24
+      },
+      "first_values": {
+        "wind_speed_10m": [
+          5.52,
+          5.96,
+          6.24,
+          6.1
+        ],
+        "wind_speed_80m": [
+          10.65,
+          10.98,
+          11.46,
+          11.33
+        ]
+      },
+      "note": "Historical Forecast API, default model: same 24 values as the archive's ecmwf_ifs."
+    },
+    {
+      "command": "curl -s -m 60 'https://historical-forecast-api.open-meteo.com/v1/forecast?latitude=57.5058&longitude=-3.0684&start_date=2020-06-01&end_date=2020-06-01&hourly=wind_speed_80m&wind_speed_unit=ms&timezone=UTC&models=gfs_seamless'",
+      "grid_cell": [
+        57.46176,
+        -3.046875
+      ],
+      "hours_returned": 24,
+      "non_null_values": {
+        "wind_speed_80m": 0
+      },
+      "first_values": {
+        "wind_speed_80m": [
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "note": "Historical Forecast API, models=gfs_seamless."
+    },
+    {
+      "command": "curl -s -m 60 'https://historical-forecast-api.open-meteo.com/v1/forecast?latitude=57.5058&longitude=-3.0684&start_date=2020-06-01&end_date=2020-06-01&hourly=wind_speed_80m&wind_speed_unit=ms&timezone=UTC&models=icon_seamless'",
+      "grid_cell": [
+        57.499557,
+        -3.028635
+      ],
+      "hours_returned": 24,
+      "non_null_values": {
+        "wind_speed_80m": 0
+      },
+      "first_values": {
+        "wind_speed_80m": [
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "note": "Historical Forecast API, models=icon_seamless."
+    },
+    {
+      "command": "curl -s -m 60 'https://historical-forecast-api.open-meteo.com/v1/forecast?latitude=57.5058&longitude=-3.0684&start_date=2020-06-01&end_date=2020-06-01&hourly=wind_speed_80m&wind_speed_unit=ms&timezone=UTC&models=ecmwf_ifs025'",
+      "grid_cell": [
+        57.5,
+        -3.0
+      ],
+      "hours_returned": 24,
+      "non_null_values": {
+        "wind_speed_80m": 0
+      },
+      "first_values": {
+        "wind_speed_80m": [
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "note": "Historical Forecast API, models=ecmwf_ifs025."
+    },
+    {
+      "command": "curl -s -m 60 'https://historical-forecast-api.open-meteo.com/v1/forecast?latitude=57.5058&longitude=-3.0684&start_date=2020-06-01&end_date=2020-06-01&hourly=wind_speed_80m&wind_speed_unit=ms&timezone=UTC&models=ukmo_seamless'",
+      "grid_cell": [
+        57.506916,
+        -3.0690308
+      ],
+      "hours_returned": 24,
+      "non_null_values": {
+        "wind_speed_80m": 0
+      },
+      "first_values": {
+        "wind_speed_80m": [
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "note": "Historical Forecast API, models=ukmo_seamless."
+    },
+    {
+      "command": "curl -s -m 60 'https://historical-forecast-api.open-meteo.com/v1/forecast?latitude=57.5058&longitude=-3.0684&start_date=2020-06-01&end_date=2020-06-01&hourly=wind_speed_80m&wind_speed_unit=ms&timezone=UTC&models=meteofrance_seamless'",
+      "grid_cell": [
+        57.5,
+        -3.1000004
+      ],
+      "hours_returned": 24,
+      "non_null_values": {
+        "wind_speed_80m": 0
+      },
+      "first_values": {
+        "wind_speed_80m": [
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "note": "Historical Forecast API, models=meteofrance_seamless."
+    },
+    {
+      "command": "curl -s -m 60 'https://previous-runs-api.open-meteo.com/v1/forecast?latitude=57.5058&longitude=-3.0684&start_date=2020-06-01&end_date=2020-06-01&hourly=wind_speed_80m_previous_day3&wind_speed_unit=ms&timezone=UTC'",
+      "grid_cell": [
+        57.506916,
+        -3.0690308
+      ],
+      "hours_returned": 24,
+      "non_null_values": {
+        "wind_speed_80m_previous_day3": 0
+      },
+      "first_values": {
+        "wind_speed_80m_previous_day3": [
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "note": "Previous Runs API: the forecast made 3 days before each hour."
+    }
+  ],
+  "findings": {
+    "forecast_archive_for_2020": "none: every named model of the Historical Forecast API and the Previous Runs API returned only nulls for 2020; the Historical Forecast API's default returned the archive's ecmwf_ifs values",
+    "archive_default_model": "the archive's default selection returned exactly the ecmwf_ifs values (24 of 24 hours, wind_speed_10m and wind_speed_80m) at grid cell 57.469 N, 3.083 W, 308 m; this is Open-Meteo's ECMWF IFS 9 km archive, built from the initial hours of operational runs",
+    "consequence": "the weather-driven baseline uses archive (analysis) wind of the forecast hours and is an upper bound, not a forecast"
+  }
+}

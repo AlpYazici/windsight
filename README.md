@@ -116,7 +116,7 @@ The forecast response includes:
 - **What the band is:** the 5th to 95th percentile of N samples, not a 90% interval. Even if WindFM's samples were perfectly calibrated, that band would contain the outcome only about 0.9 × (N − 1) / (N + 1) of the time.
 - **Sampling speed:** samples are drawn 50 per forward pass. In passes of 10 (the earlier setting), 30 samples took 13.0 s and 50 took 21.3 s.
 - **On CPU** (same machine), 30 samples took 27.7 s and 50 took 45.0 s.
-- **Not yet validated:** these bands have not been checked against measured output. The Hill of Towie coverage figures under [Evaluation](#evaluation) come from WindFM continuing measured turbine history with unclipped samples, not from this weather-driven pipeline.
+- **Checked against measured output, and too narrow:** in a backtest of this pipeline on Hill of Towie 2020 (216 windows, with Open-Meteo archive weather in place of live forecasts), the 5th–95th percentile band at the default 30 samples held the measured output 71–73% of the time. A calibrated 30-sample band would hold it about 84% of the time. The median's error matched WindFM run on measured turbine history. See [docs/evaluation.md](docs/evaluation.md#the-apps-own-pipeline-against-measured-output).
 
 ### Python
 
