@@ -228,10 +228,10 @@ def resample_hourly(df: pd.DataFrame) -> pd.DataFrame:
     )
 
 
-def process_and_save():
-    """Full pipeline."""
+def process_and_save(zip_files: list[Path] | None = None, out_name: str = "eval.parquet"):
+    """Full pipeline. By default processes every raw/hot*.zip into eval.parquet."""
     print("Loading Hill of Towie data...")
-    zip_files = sorted(RAW_DIR.glob("hot*.zip"))
+    zip_files = zip_files or sorted(RAW_DIR.glob("hot*.zip"))
     print(f"  Found {len(zip_files)} zip files")
 
     frames = []
@@ -257,7 +257,7 @@ def process_and_save():
     print(f"  Hourly: {len(hourly):,} rows")
 
     PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
-    path = PROCESSED_DIR / "eval.parquet"
+    path = PROCESSED_DIR / out_name
     hourly.to_parquet(path, index=False)
     print(f"  Saved {path} ({len(hourly):,} rows)")
 
@@ -268,4 +268,13 @@ def process_and_save():
 
 
 if __name__ == "__main__":
-    process_and_save()
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Process Hill of Towie SCADA zips to hourly parquet.")
+    parser.add_argument("--zips", nargs="+", type=Path, default=None,
+                        help="Year zips to process (default: every raw/hot*.zip)")
+    parser.add_argument("--out", default="eval.parquet",
+                        help="Output file name under processed/ (the baselines' "
+                             "climatology year goes to reference.parquet)")
+    args = parser.parse_args()
+    process_and_save(args.zips, args.out)
